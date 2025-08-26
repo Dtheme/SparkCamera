@@ -43,7 +43,7 @@ class SCCameraSettings: Object {
     
     // 自动保存照片
     @Persisted var isAutoSaveEnabled: Bool = false
-    // 自动保存模式：0 关闭，1 JPEG，2 RAW
+    // 自动保存模式：0 关闭，1 JPEG，2 DNG
     @Persisted var autoSaveMode: Int = 0
     
     // 上次更新时间

@@ -157,7 +157,7 @@ class SCCameraSettingsManager {
         }
     }
 
-    // 自动保存模式：0 关闭，1 JPEG，2 RAW
+    // 自动保存模式：0 关闭，1 JPEG，2 DNG
     var autoSaveMode: Int {
         get { return currentSettings?.autoSaveMode ?? 0 }
         set {

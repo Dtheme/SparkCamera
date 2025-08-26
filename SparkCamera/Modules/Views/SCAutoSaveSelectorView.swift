@@ -18,7 +18,7 @@ final class SCAutoSaveSelectorView: UIView {
             switch self {
             case .off: return "不自动保存"
             case .jpeg: return "保存 JPEG"
-            case .raw: return "保存 RAW"
+            case .raw: return "保存 DNG"
             }
         }
         

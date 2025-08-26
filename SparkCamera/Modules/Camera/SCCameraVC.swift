@@ -23,7 +23,7 @@ final class SCAutoSaveSelectorView: UIView {
             switch self {
             case .off: return "不自动保存"
             case .jpeg: return "自动保存 JPEG"
-            case .raw: return "自动保存 JPEG+RAW"
+            case .raw: return "自动保存 JPEG+DNG"
             }
         }
         
@@ -217,6 +217,15 @@ class SCCameraVC: UIViewController {
     private var loadingView: SCLoadingView?
     private var isConfiguring = false
     
+    // 启动优化状态管理
+    private enum UIDisplayState {
+        case startup      // 启动状态：只显示核心UI
+        case basic        // 基础状态：显示核心+辅助UI
+        case advanced     // 高级状态：显示所有UI
+    }
+    
+    private var currentUIState: UIDisplayState = .startup
+    
     // 添加选项视图高度常量
     private let optionsViewHeight: CGFloat = 80
     
@@ -233,7 +242,28 @@ class SCCameraVC: UIViewController {
         return label
     }()
     
-    // 添加自动保存按钮（点击展开：不自动保存 / 保存 JPEG / 保存RAW）
+    // 启动提示指示器
+//    private lazy var startupHintView: UIView = {
+//        let container = UIView()
+//        container.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+//        container.layer.cornerRadius = 20
+//        container.alpha = 0
+//        
+//        let hintLabel = UILabel()
+//        hintLabel.text = "上滑查看更多功能"
+//        hintLabel.textColor = .white
+//        hintLabel.font = .systemFont(ofSize: 12, weight: .medium)
+//        hintLabel.textAlignment = .center
+//        
+//        container.addSubview(hintLabel)
+//        hintLabel.snp.makeConstraints { make in
+//            make.edges.equalToSuperview().inset(12)
+//        }
+//        
+//        return container
+//    }()
+    
+    // 添加自动保存按钮（点击展开：不自动保存 / 保存 JPEG / 保存DNG）
     private lazy var autoSaveButton: UIButton = {
         let button = UIButton(type: .system)
         let config = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
@@ -348,6 +378,7 @@ class SCCameraVC: UIViewController {
         // 设置水平指示器和手势
         setupHorizontalIndicator()
         setupGestures()
+        setupStartupGestures()
         
         // 设置按钮事件
         setupActions()
@@ -427,6 +458,32 @@ class SCCameraVC: UIViewController {
             
             let pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(self.handlePinch))
             self.previewView.addGestureRecognizer(pinchGesture)
+        }
+    }
+    
+    /// 设置启动优化相关的手势
+    private func setupStartupGestures() {
+        // 添加底部上滑手势显示工具栏
+        let swipeUpGesture = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeUpForToolbar))
+        swipeUpGesture.direction = .up
+        view.addGestureRecognizer(swipeUpGesture)
+    }
+    
+    /// 处理上滑显示工具栏
+    @objc private func handleSwipeUpForToolbar(_ gesture: UISwipeGestureRecognizer) {
+        // 检查手势位置是否在屏幕下半部分
+        let location = gesture.location(in: view)
+        let screenHeight = view.bounds.height
+        
+        if location.y > screenHeight * 0.6 {
+            // 隐藏启动提示
+            hideStartupHint()
+            
+            showAdvancedUIImmediately()
+            
+            // 轻微触觉反馈
+            let feedbackGenerator = UISelectionFeedbackGenerator()
+            feedbackGenerator.selectionChanged()
         }
     }
 
@@ -569,35 +626,179 @@ class SCCameraVC: UIViewController {
         let ratioState = SCRatioState(rawValue: SCCameraSettingsManager.shared.ratioMode) ?? .ratio4_3
         updateAspectRatio(ratioState)
         
-        // 3. 添加 UI 控件
+        // 3. 添加 UI 控件（按优先级分层）
+        setupCoreUI()        // 核心UI - 立即显示
+        setupAuxiliaryUI()   // 辅助UI - 延迟显示
+        setupAdvancedUI()    // 高级UI - 按需显示
+        
+        // 4. 设置初始状态和启动优化
+        configureInitialStates()
+        optimizeStartupDisplay()
+    }
+    
+    /// 设置核心UI元素（启动时立即显示）
+    private func setupCoreUI() {
+        // 核心拍摄功能
         view.addSubview(closeButton)
-        view.addSubview(toolBar)
-        toolBar.delegate = self
+        view.addSubview(captureButton)
+        previewView.addSubview(focusBoxView)
         
-        // 4. 初始化工具栏项目
-        setupToolBarItems()
+        // 启动提示
+        view.addSubview(startupHintView)
         
-        // 5. 添加其他控件
+        // 设置核心元素状态
+        focusBoxView.isHidden = true
+    }
+    
+    /// 设置辅助UI元素（启动后延迟显示）
+    private func setupAuxiliaryUI() {
+        // 基础拍摄辅助功能
         view.addSubview(switchCameraButton)
         view.addSubview(livePhotoButton)
-        view.addSubview(captureButton)
         view.addSubview(gridButton)
+        view.addSubview(autoSaveButton)
         view.addSubview(zoomIndicatorView)
         zoomIndicatorView.addSubview(zoomLabel)
-        previewView.addSubview(focusBoxView)
         view.addSubview(lensSelectorView)
+        
+        // 初始设置为隐藏状态
+        switchCameraButton.alpha = 0
+        livePhotoButton.alpha = 0
+        gridButton.alpha = 0
+        autoSaveButton.alpha = 0
+        lensSelectorView.alpha = 0
+        
+        // 设置辅助元素状态
+        zoomIndicatorView.isHidden = true
+        updateAutoSaveButtonState()
+        gridButton.tintColor = previewView.showGrid ? SCConstants.themeColor : .white
+    }
+    
+    /// 设置高级UI元素（默认隐藏，按需显示）
+    private func setupAdvancedUI() {
+        // 专业拍摄参数调整
+        view.addSubview(toolBar)
+        toolBar.delegate = self
         previewView.addSubview(horizontalIndicator)
         
-        // 6. 设置初始状态
-        zoomIndicatorView.isHidden = true
-        focusBoxView.isHidden = true
+        // 初始化工具栏项目
+        setupToolBarItems()
+        
+        // 设置为隐藏状态
+        toolBar.alpha = 0
         horizontalIndicator.isHidden = !isHorizontalIndicatorVisible
+    }
+    
+    /// 配置各元素的初始状态
+    private func configureInitialStates() {
+        // 核心元素保持可见
+        closeButton.alpha = 1
+        captureButton.alpha = 1
         
-        view.addSubview(autoSaveButton)
-        updateAutoSaveButtonState()
+        // 辅助和高级元素初始隐藏
+        switchCameraButton.isHidden = false
+        livePhotoButton.isHidden = false
+        gridButton.isHidden = false
+        autoSaveButton.isHidden = false
+        lensSelectorView.isHidden = false
+        toolBar.isHidden = false
+    }
+    
+    /// 优化启动显示策略
+    private func optimizeStartupDisplay() {
+        // 显示启动提示（1.0秒后）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            self?.showStartupHint()
+        }
         
-        // 8. 更新网格按钮状态
-        gridButton.tintColor = previewView.showGrid ? SCConstants.themeColor : .white
+        // 延迟显示辅助UI（1.5秒后）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            self?.transitionToUIState(.basic)
+        }
+        
+        // 延迟显示高级UI（3.0秒后，给用户更多适应时间）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+            self?.transitionToUIState(.advanced)
+            self?.hideStartupHint()
+        }
+    }
+    
+    /// 显示启动提示
+    private func showStartupHint() {
+        UIView.animate(withDuration: 0.5, delay: 0, options: [.curveEaseOut]) {
+            self.startupHintView.alpha = 0.8
+        } completion: { _ in
+            // 3秒后自动隐藏
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                self.hideStartupHint()
+            }
+        }
+    }
+    
+    /// 隐藏启动提示
+    private func hideStartupHint() {
+        UIView.animate(withDuration: 0.3) {
+            self.startupHintView.alpha = 0
+        }
+    }
+    
+    /// 渐进显示辅助UI
+    private func showAuxiliaryUIWithAnimation() {
+        UIView.animate(withDuration: 0.6, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0.3, options: [.curveEaseOut]) {
+            self.switchCameraButton.alpha = 1
+            self.livePhotoButton.alpha = 1
+            self.gridButton.alpha = 1
+            self.autoSaveButton.alpha = 1
+            self.lensSelectorView.alpha = 1
+        }
+    }
+    
+    /// 渐进显示高级UI
+    private func showAdvancedUIWithAnimation() {
+        UIView.animate(withDuration: 0.4, delay: 0, options: [.curveEaseOut]) {
+            self.toolBar.alpha = 1
+        }
+    }
+    
+    /// 用户主动显示高级功能（比如双击工具栏区域）
+    @objc private func showAdvancedUIImmediately() {
+        transitionToUIState(.advanced)
+    }
+    
+    /// UI状态切换管理
+    private func transitionToUIState(_ newState: UIDisplayState) {
+        guard currentUIState != newState else { return }
+        
+        let previousState = currentUIState
+        currentUIState = newState
+        
+        switch newState {
+        case .startup:
+            // 回到启动状态（一般不会用到）
+            hideAllNonEssentialUI()
+        case .basic:
+            if previousState == .startup {
+                showAuxiliaryUIWithAnimation()
+            }
+        case .advanced:
+            // 确保所有UI都显示
+            if previousState == .startup {
+                showAuxiliaryUIWithAnimation()
+            }
+            showAdvancedUIWithAnimation()
+        }
+    }
+    
+    /// 隐藏所有非必要UI
+    private func hideAllNonEssentialUI() {
+        UIView.animate(withDuration: 0.3) {
+            self.switchCameraButton.alpha = 0
+            self.livePhotoButton.alpha = 0
+            self.gridButton.alpha = 0
+            self.autoSaveButton.alpha = 0
+            self.lensSelectorView.alpha = 0
+            self.toolBar.alpha = 0
+        }
     }
     
     // 将工具栏项目设置移到单独的方法
@@ -848,6 +1049,12 @@ class SCCameraVC: UIViewController {
             make.left.equalTo(captureButton.snp.right).offset(20)
             make.width.height.equalTo(44)
         }
+        
+        // 启动提示视图约束
+        startupHintView.snp.makeConstraints { make in
+            make.centerX.equalToSuperview()
+            make.bottom.equalTo(captureButton.snp.top).offset(-40)
+        }
     }
     
     private func setupActions() {
@@ -1081,14 +1288,14 @@ class SCCameraVC: UIViewController {
         print("  [Original Image] 比例: \(image.scale)")
         
         // 自动保存策略
-        let autoMode = SCCameraSettingsManager.shared.autoSaveMode // 0 关闭，1 JPEG，2 RAW
+        let autoMode = SCCameraSettingsManager.shared.autoSaveMode // 0 关闭，1 JPEG，2 DNG
         switch autoMode {
         case 1:
             print("  [Auto Save] 模式=JPEG，保存原始UIImage到相册")
             UIImageWriteToSavedPhotosAlbum(image, self, #selector(image(_:didFinishSavingWithError:contextInfo:)), nil)
         case 2:
-            // RAW+JPEG 的相册写入由 SCPhotoSession 的回调统一完成
-            print("  [Auto Save] 模式=RAW，由会话回调统一保存 RAW+JPEG 到相册")
+            // DNG+JPEG 的相册写入由 SCPhotoSession 的回调统一完成
+            print("  [Auto Save] 模式=DNG，由会话回调统一保存 DNG+JPEG 到相册")
         default:
             break
         }
@@ -1098,10 +1305,10 @@ class SCCameraVC: UIViewController {
         // 推断拍摄格式：依据自动保存模式与会话缓存到相册的数据
         if SCCameraSettingsManager.shared.autoSaveMode == 2 {
             if let session = photoSession {
-                // 简化：若 RAW 模式，则显示 RAW+JPEG；若后续需要更精确，可在会话写入成功回调中下发真实结果
-                photoInfo.captureFormat = "RAW+JPEG"
+                // 简化：若 DNG 模式，则显示 DNG+JPEG；若后续需要更精确，可在会话写入成功回调中下发真实结果
+                photoInfo.captureFormat = "DNG+JPEG"
             } else {
-                photoInfo.captureFormat = "RAW"
+                photoInfo.captureFormat = "DNG"
             }
         } else {
             photoInfo.captureFormat = "JPEG"
@@ -1584,13 +1791,13 @@ class SCCameraVC: UIViewController {
     
     // 添加自动保存相关方法
     private func updateAutoSaveButtonState() {
-        let mode = SCCameraSettingsManager.shared.autoSaveMode // 0 关闭，1 JPEG，2 RAW
+        let mode = SCCameraSettingsManager.shared.autoSaveMode // 0 关闭，1 JPEG，2 DNG
         let imageName: String
         switch mode {
         case 1:
             imageName = "square.and.arrow.down.fill" // JPEG
         case 2:
-            imageName = "doc" // RAW（用通用图标区分）
+            imageName = "doc" // DNG（用通用图标区分）
         default:
             imageName = "square.and.arrow.down" // 关闭
         }
@@ -1600,7 +1807,7 @@ class SCCameraVC: UIViewController {
         autoSaveButton.accessibilityLabel = {
             switch mode {
             case 1: return "自动保存：JPEG"
-            case 2: return "自动保存：RAW"
+            case 2: return "自动保存：DNG"
             default: return "自动保存：关闭"
             }
         }()
@@ -1621,7 +1828,7 @@ class SCCameraVC: UIViewController {
                 // RAW 模式下，强制一次 RAW 友好会话配置
                 self.photoSession.ensureRawCapableConfiguration()
                 // 打印一次会话输出的 RAW 列表，便于诊断（改为安全访问器，避免 KVC 崩溃）
-                print("  [Diagnostics] 当前可用 RAW 像素格式: \(self.photoSession.availableRawPixelFormats)")
+                print("  [Diagnostics] 当前可用 DNG 像素格式: \(self.photoSession.availableRawPixelFormats)")
             }
             // 若当前暂不支持 RAW，尝试自动切换到后置广角 1x 并轮询确认，减少误判
             if mode == .raw, let session = self.photoSession, session.isRawPhotoCaptureSupported == false {
@@ -1639,7 +1846,7 @@ class SCCameraVC: UIViewController {
                             return
                         }
                         if self.photoSession.isRawPhotoCaptureSupported {
-                            SwiftMessages.showSuccessMessage("已切换到后置广角以支持 RAW 拍摄")
+                            SwiftMessages.showSuccessMessage("已切换到后置广角以支持 DNG 拍摄")
                         } else if attemptsLeft > 0 {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                                 pollRawSupport(attemptsLeft: attemptsLeft - 1)
@@ -1647,7 +1854,7 @@ class SCCameraVC: UIViewController {
                         } else {
                             let view = MessageView.viewFromNib(layout: .statusLine)
                             view.configureTheme(.info)
-                            view.configureContent(title: "提示", body: "当前设备或格式暂不支持 RAW，已保留设置，尝试更换镜头/分辨率或在真机上测试")
+                            view.configureContent(title: "提示", body: "当前设备或格式暂不支持 DNG，已保留设置，尝试更换镜头/分辨率或在真机上测试")
                             SwiftMessages.show(view: view)
                         }
                     }
@@ -1690,10 +1897,10 @@ class SCCameraVC: UIViewController {
         case .jpeg:
             SwiftMessages.showSuccessMessage("将自动保存当前拍摄的原图（JPEG）")
         case .raw:
-            SwiftMessages.showSuccessMessage("将自动保存当前拍摄的原图（RAW + JPEG）")
+            SwiftMessages.showSuccessMessage("将自动保存当前拍摄的原图（DNG + JPEG）")
             let view = MessageView.viewFromNib(layout: .statusLine)
             view.configureTheme(.warning)
-            view.configureContent(title: "提示", body: "RAW 文件体积较大，将占用更多存储空间")
+            view.configureContent(title: "提示", body: "DNG 文件体积较大，将占用更多存储空间")
             SwiftMessages.show(view: view)
         }
     }

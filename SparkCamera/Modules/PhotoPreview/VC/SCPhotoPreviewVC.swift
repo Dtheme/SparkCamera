@@ -113,7 +113,7 @@ private struct LayoutConfiguration {
         animateAppearance()
         // 在安全区域与最终布局稳定后，按比例重新应用一次，避免初次进入时全屏铺满
         applyAspectLayout(isEditing: isEditingMode)
-        // 兜底：若错过了会话发出的保存通知，这里主动探测最近的 RAW+JPEG 资源
+        // 兜底：若错过了会话发出的保存通知，这里主动探测最近的 DNG+JPEG 资源
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
             self?.reconcileAutoSaveIfNotificationMissed()
         }
@@ -902,13 +902,13 @@ private struct LayoutConfiguration {
         infoView?.updateSaveState(isSaved: true)
         let format = (note.userInfo?["format"] as? String) ?? ""
         let localId = (note.userInfo?["assetLocalId"] as? String) ?? ""
-        // 展示带操作的提示：RAW 模式提供“导出 RAW”
+        // 展示带操作的提示：DNG 模式提供"导出 DNG"
         let view = MessageView.viewFromNib(layout: .cardView)
         view.configureTheme(.success)
         let title = format.isEmpty ? "保存成功" : "保存成功（\(format)）"
-        view.configureContent(title: title, body: localId.isEmpty ? "照片已保存到相册" : "可以导出 RAW 原始文件")
-        if format.contains("RAW"), !localId.isEmpty {
-            view.button?.setTitle("导出 RAW", for: .normal)
+        view.configureContent(title: title, body: localId.isEmpty ? "照片已保存到相册" : "可以导出 DNG 原始文件")
+        if (format.contains("RAW") || format.contains("DNG")), !localId.isEmpty {
+            view.button?.setTitle("导出 DNG", for: .normal)
             view.button?.isHidden = false
             view.buttonTapHandler = { [weak self] _ in
                 self?.exportRawWith(localId: localId)
@@ -925,7 +925,7 @@ private struct LayoutConfiguration {
     private func exportRawWith(localId: String) {
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: [localId], options: nil)
         guard let asset = assets.firstObject else {
-            SwiftMessages.showErrorMessage("未找到 RAW 资源")
+            SwiftMessages.showErrorMessage("未找到 DNG 资源")
             return
         }
         let resources = PHAssetResource.assetResources(for: asset)
@@ -935,7 +935,7 @@ private struct LayoutConfiguration {
             $0.uniformTypeIdentifier.lowercased().contains("raw") ||
             $0.originalFilename.lowercased().hasSuffix(".dng")
         }) else {
-            SwiftMessages.showErrorMessage("该资源未包含 RAW 文件")
+            SwiftMessages.showErrorMessage("该资源未包含 DNG 文件")
             return
         }
         let url = FileManager.default.temporaryDirectory
@@ -964,7 +964,7 @@ private struct LayoutConfiguration {
         present(activityVC, animated: true)
     }
 
-    /// 若进入预览时错过了会话的保存通知，则尝试从相册中探测最近创建的 RAW+JPEG 资源并更新 UI
+    /// 若进入预览时错过了会话的保存通知，则尝试从相册中探测最近创建的 DNG+JPEG 资源并更新 UI
     private func reconcileAutoSaveIfNotificationMissed() {
         guard SCCameraSettingsManager.shared.autoSaveMode == 2, photoInfo.isSavedToAlbum == false else { return }
         let status = PHPhotoLibrary.authorizationStatus()
@@ -987,10 +987,10 @@ private struct LayoutConfiguration {
             }
         }
         guard let asset = matched else { return }
-        print("[PhotoPreview] 兜底匹配到最近 RAW+JPEG 资源 id=\(asset.localIdentifier)")
+        print("[PhotoPreview] 兜底匹配到最近 DNG+JPEG 资源 id=\(asset.localIdentifier)")
         photoInfo.isSavedToAlbum = true
         infoView?.updateSaveState(isSaved: true)
-        let userInfo: [String: Any] = ["format": "RAW+JPEG", "assetLocalId": asset.localIdentifier]
+        let userInfo: [String: Any] = ["format": "DNG+JPEG", "assetLocalId": asset.localIdentifier]
         handlePhotoSavedNotification(Notification(name: NSNotification.Name("PhotoSavedToAlbum"), object: nil, userInfo: userInfo))
     }
 

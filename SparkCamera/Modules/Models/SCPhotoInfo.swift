@@ -30,7 +30,7 @@ import UIKit
     /// 是否已保存到相册
     public var isSavedToAlbum: Bool = false
     
-    /// 拍照格式（例如："JPEG"、"RAW"、"RAW+JPEG"）
+    /// 拍照格式（例如："JPEG"、"DNG"、"DNG+JPEG"）
     public var captureFormat: String = "JPEG"
     
     // MARK: - Initialization

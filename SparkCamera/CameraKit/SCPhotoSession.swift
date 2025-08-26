@@ -96,21 +96,21 @@ extension SCSession.FlashMode {
     
     private var isPreviewLayerSetup = false
     private var isSessionRunning = false
-    // MARK: - Pending capture buffers for RAW+JPEG pairing
+    // MARK: - Pending capture buffers for DNG+JPEG pairing
     private var pendingProcessedImageData: Data?
     private var pendingRawDNGData: Data?
 
-    // 在 RAW 模式下，强制为相机会话设置 RAW 友好的预设（.photo）
+    // 在 DNG 模式下，强制为相机会话设置 DNG 友好的预设（.photo）
     @objc public func ensureRawCapableConfiguration() {
         session.beginConfiguration()
         if session.canSetSessionPreset(.photo) {
             session.sessionPreset = .photo
-            print("  [Photo Session] ensureRawCapableConfiguration -> 使用 .photo 预设以支持 RAW/ProRAW")
+            print("  [Photo Session] ensureRawCapableConfiguration -> 使用 .photo 预设以支持 DNG/ProDNG")
         }
         session.commitConfiguration()
     }
 
-    // 对外只读：当前可用 RAW 像素格式列表（便于诊断）
+    // 对外只读：当前可用 DNG 像素格式列表（便于诊断）
     @objc public var availableRawPixelFormats: [NSNumber] {
         guard let output = self.photoOutput else { return [] }
         let arr = output.availableRawPhotoPixelFormatTypes as NSArray
@@ -145,7 +145,7 @@ extension SCSession.FlashMode {
             let isRawMode = (SCCameraSettingsManager.shared.autoSaveMode == 2)
             if isRawMode {
                 session.sessionPreset = .photo
-                print("  [Photo Session] RAW 模式，强制会话预设为: photo")
+                print("  [Photo Session] DNG 模式，强制会话预设为: photo")
             } else {
                 if abs(targetAspectRatio - 3.0/4.0) < 0.01 {
                     session.sessionPreset = .photo
@@ -300,7 +300,7 @@ extension SCSession.FlashMode {
             // Bayer RAW + JPEG
             let processedFormat: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.jpeg]
             photoSettings = AVCapturePhotoSettings(rawPixelFormatType: OSType(rawType), processedFormat: processedFormat)
-            print("  [Photo Session] 准备拍摄 RAW(Bayer)+JPEG, rawType=\(rawType)")
+            print("  [Photo Session] 准备拍摄 DNG(Bayer)+JPEG, rawType=\(rawType)")
         } else {
             photoSettings = AVCapturePhotoSettings()
         }
@@ -319,7 +319,7 @@ extension SCSession.FlashMode {
         // 开始拍照
         print("  [Photo Session] 开始拍照...")
         print("  [Photo Session] - 高分辨率拍摄: \(photoSettings.isHighResolutionPhotoEnabled)")
-        print("  [Photo Session] - RAW像素格式列表: \(photoOutput.availableRawPhotoPixelFormatTypes)")
+        print("  [Photo Session] - DNG像素格式列表: \(photoOutput.availableRawPhotoPixelFormatTypes)")
         photoOutput.capturePhoto(with: photoSettings, delegate: self)
     }
     
@@ -447,9 +447,9 @@ extension SCSession.FlashMode {
         if photo.isRawPhoto {
             if SCCameraSettingsManager.shared.autoSaveMode == 2, let dngFileData = photo.fileDataRepresentation() {
                 pendingRawDNGData = dngFileData
-                print("  [Photo Session] RAW(DNG) 数据大小: \(Double(dngFileData.count) / 1024.0 / 1024.0) MB")
+                print("  [Photo Session] DNG 数据大小: \(Double(dngFileData.count) / 1024.0 / 1024.0) MB")
             } else {
-                print("  [Photo Session] RAW 帧未获取到数据或非 RAW 模式")
+                print("  [Photo Session] DNG 帧未获取到数据或非 DNG 模式")
             }
             return
         } else {
@@ -500,7 +500,7 @@ extension SCSession.FlashMode {
         let jpegData = pendingProcessedImageData
         let dngData = pendingRawDNGData
         if jpegData == nil && dngData == nil {
-            print("⚠️ [Photo Session] 未捕获到可保存的数据 (JPEG/RAW 均为空)")
+            print("⚠️ [Photo Session] 未捕获到可保存的数据 (JPEG/DNG 均为空)")
             return
         }
 
@@ -551,8 +551,8 @@ extension SCSession.FlashMode {
                 DispatchQueue.main.async {
                     if success {
                         let savedDesc: String = {
-                            if dngData != nil && jpegData != nil { return "RAW+JPEG" }
-                            if dngData != nil { return "RAW" }
+                            if dngData != nil && jpegData != nil { return "DNG+JPEG" }
+                            if dngData != nil { return "DNG" }
                             return "JPEG"
                         }()
                         print("✅ [Photo Save] \(savedDesc) 已保存到相册")
@@ -572,7 +572,7 @@ extension SCSession.FlashMode {
                                     }
                                 }
                                 if hasDNG == false && dngData != nil {
-                                    print("⚠️ [Photo Save] 该资源未枚举到 DNG/RAW 附件，若需单独可见的 DNG，可使用‘导出 RAW’功能或改为单独创建 DNG 资源。")
+                                    print("⚠️ [Photo Save] 该资源未枚举到 DNG 附件，若需单独可见的 DNG，可使用'导出 DNG'功能或改为单独创建 DNG 资源。")
                                 }
                             }
                         }
