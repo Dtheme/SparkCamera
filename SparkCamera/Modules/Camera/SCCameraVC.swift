@@ -243,25 +243,25 @@ class SCCameraVC: UIViewController {
     }()
     
     // 启动提示指示器
-//    private lazy var startupHintView: UIView = {
-//        let container = UIView()
-//        container.backgroundColor = UIColor.black.withAlphaComponent(0.6)
-//        container.layer.cornerRadius = 20
-//        container.alpha = 0
-//        
-//        let hintLabel = UILabel()
-//        hintLabel.text = "上滑查看更多功能"
-//        hintLabel.textColor = .white
-//        hintLabel.font = .systemFont(ofSize: 12, weight: .medium)
-//        hintLabel.textAlignment = .center
-//        
-//        container.addSubview(hintLabel)
-//        hintLabel.snp.makeConstraints { make in
-//            make.edges.equalToSuperview().inset(12)
-//        }
-//        
-//        return container
-//    }()
+    private lazy var startupHintView: UIView = {
+        let container = UIView()
+        container.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+        container.layer.cornerRadius = 20
+        container.alpha = 0
+        
+        let hintLabel = UILabel()
+        hintLabel.text = "上滑查看更多功能"
+        hintLabel.textColor = .white
+        hintLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        hintLabel.textAlignment = .center
+        
+        container.addSubview(hintLabel)
+        hintLabel.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(12)
+        }
+        
+        return container
+    }()
     
     // 添加自动保存按钮（点击展开：不自动保存 / 保存 JPEG / 保存DNG）
     private lazy var autoSaveButton: UIButton = {
