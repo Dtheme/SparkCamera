@@ -46,19 +46,9 @@
 		7822E1A02D40DC2C006186D1 /* SCCameraToolOptionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1782D40DC2C006186D1 /* SCCameraToolOptionsView.swift */; };
 		7822E1A22D40DC2C006186D1 /* SCLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E17B2D40DC2C006186D1 /* SCLoadingView.swift */; };
 		783345CE2D2BC01700CD3D67 /* SCScaleSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 783345CD2D2BC01700CD3D67 /* SCScaleSlider.swift */; };
-		78436AA92E487A4000F39649 /* SCFilterOptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A9F2E487A4000F39649 /* SCFilterOptionView.swift */; };
-		78436AAA2E487A4000F39649 /* SCPhotoPreviewToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA52E487A4000F39649 /* SCPhotoPreviewToolbar.swift */; };
-		78436AAC2E487A4000F39649 /* SCFilterView+Save.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA12E487A4000F39649 /* SCFilterView+Save.swift */; };
 		78436AAD2E487A4000F39649 /* SCFilterParameter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A9A2E487A4000F39649 /* SCFilterParameter.swift */; };
-		78436AAE2E487A4000F39649 /* SCPhotoInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA42E487A4000F39649 /* SCPhotoInfoView.swift */; };
-		78436AAF2E487A4000F39649 /* ../SCPhotoPreviewVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA62E487A4000F39649 /* ../SCPhotoPreviewVC.swift */; };
 		78436AB02E487A4000F39649 /* SCFilterTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A9B2E487A4000F39649 /* SCFilterTemplate.swift */; };
-		78436AB12E487A4000F39649 /* SCPhotoZoomView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA72E487A4000F39649 /* SCPhotoZoomView.swift */; };
-		78436AB22E487A4000F39649 /* SCParameterEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA22E487A4000F39649 /* SCParameterEditorView.swift */; };
 		78436AB32E487A4000F39649 /* SCCustomFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A982E487A4000F39649 /* SCCustomFilter.swift */; };
-		78436AB42E487A4000F39649 /* SCFilterAdjustView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A9E2E487A4000F39649 /* SCFilterAdjustView.swift */; };
-		78436AB52E487A4000F39649 /* SCFilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA02E487A4000F39649 /* SCFilterView.swift */; };
-		78436AB62E487A4000F39649 /* SCParameterListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436AA32E487A4000F39649 /* SCParameterListView.swift */; };
 		78436AB72E487A4000F39649 /* SCCustomFilterManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A992E487A4000F39649 /* SCCustomFilterManager.swift */; };
 		78463F542D2F7C2000D7FA4C /* SCConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78463F532D2F7C2000D7FA4C /* SCConstants.swift */; };
 		7868A9192D1412D700CBB2FB /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7868A90B2D1412D700CBB2FB /* AppDelegate.swift */; };
@@ -67,6 +57,17 @@
 		7868A91D2D1412D700CBB2FB /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 7868A9112D1412D700CBB2FB /* Main.storyboard */; };
 		7868A91E2D1412D700CBB2FB /* Podfile in Resources */ = {isa = PBXBuildFile; fileRef = 7868A9122D1412D700CBB2FB /* Podfile */; };
 		7868A91F2D1412D700CBB2FB /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7868A9132D1412D700CBB2FB /* SceneDelegate.swift */; };
+		78DD959E2E5D6391005C7166 /* SCFilterOptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95922E5D6391005C7166 /* SCFilterOptionView.swift */; };
+		78DD959F2E5D6391005C7166 /* SCParameterEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95972E5D6391005C7166 /* SCParameterEditorView.swift */; };
+		78DD95A02E5D6391005C7166 /* OptimizationValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95902E5D6391005C7166 /* OptimizationValidation.swift */; };
+		78DD95A12E5D6391005C7166 /* SCFilterAdjustView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95912E5D6391005C7166 /* SCFilterAdjustView.swift */; };
+		78DD95A22E5D6391005C7166 /* SCParameterListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95982E5D6391005C7166 /* SCParameterListView.swift */; };
+		78DD95A32E5D6391005C7166 /* SCPhotoPreviewToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD959A2E5D6391005C7166 /* SCPhotoPreviewToolbar.swift */; };
+		78DD95A42E5D6391005C7166 /* SCFilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95932E5D6391005C7166 /* SCFilterView.swift */; };
+		78DD95A52E5D6391005C7166 /* SCPhotoInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95992E5D6391005C7166 /* SCPhotoInfoView.swift */; };
+		78DD95A92E5D6391005C7166 /* SCFilterView+Save.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95942E5D6391005C7166 /* SCFilterView+Save.swift */; };
+		78DD95AA2E5D6391005C7166 /* SCPhotoZoomView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD959C2E5D6391005C7166 /* SCPhotoZoomView.swift */; };
+		78DD95AD2E5D65BC005C7166 /* SCPhotoPreviewVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */; };
 		EF358B93AFDB670D408BB2BD /* Pods_SparkCamera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7C103E5C423F592342A2FB6 /* Pods_SparkCamera.framework */; };
 /* End PBXBuildFile section */
 
@@ -115,16 +116,6 @@
 		78436A992E487A4000F39649 /* SCCustomFilterManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCCustomFilterManager.swift; sourceTree = "<group>"; };
 		78436A9A2E487A4000F39649 /* SCFilterParameter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterParameter.swift; sourceTree = "<group>"; };
 		78436A9B2E487A4000F39649 /* SCFilterTemplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterTemplate.swift; sourceTree = "<group>"; };
-		78436A9E2E487A4000F39649 /* SCFilterAdjustView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterAdjustView.swift; sourceTree = "<group>"; };
-		78436A9F2E487A4000F39649 /* SCFilterOptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterOptionView.swift; sourceTree = "<group>"; };
-		78436AA02E487A4000F39649 /* SCFilterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterView.swift; sourceTree = "<group>"; };
-		78436AA12E487A4000F39649 /* SCFilterView+Save.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SCFilterView+Save.swift"; sourceTree = "<group>"; };
-		78436AA22E487A4000F39649 /* SCParameterEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterEditorView.swift; sourceTree = "<group>"; };
-		78436AA32E487A4000F39649 /* SCParameterListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterListView.swift; sourceTree = "<group>"; };
-		78436AA42E487A4000F39649 /* SCPhotoInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoInfoView.swift; sourceTree = "<group>"; };
-		78436AA52E487A4000F39649 /* SCPhotoPreviewToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoPreviewToolbar.swift; sourceTree = "<group>"; };
-		78436AA62E487A4000F39649 /* ../SCPhotoPreviewVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../SCPhotoPreviewVC.swift; sourceTree = "<group>"; };
-		78436AA72E487A4000F39649 /* SCPhotoZoomView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoZoomView.swift; sourceTree = "<group>"; };
 		78463F532D2F7C2000D7FA4C /* SCConstants.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SCConstants.swift; path = SparkCamera/Utilities/SCConstants.swift; sourceTree = SOURCE_ROOT; };
 		7868A8B92D140E8F00CBB2FB /* SparkCamera.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SparkCamera.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7868A90B2D1412D700CBB2FB /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -134,6 +125,17 @@
 		7868A9102D1412D700CBB2FB /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		7868A9122D1412D700CBB2FB /* Podfile */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Podfile; sourceTree = "<group>"; };
 		7868A9132D1412D700CBB2FB /* SceneDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		78DD95902E5D6391005C7166 /* OptimizationValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptimizationValidation.swift; sourceTree = "<group>"; };
+		78DD95912E5D6391005C7166 /* SCFilterAdjustView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterAdjustView.swift; sourceTree = "<group>"; };
+		78DD95922E5D6391005C7166 /* SCFilterOptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterOptionView.swift; sourceTree = "<group>"; };
+		78DD95932E5D6391005C7166 /* SCFilterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterView.swift; sourceTree = "<group>"; };
+		78DD95942E5D6391005C7166 /* SCFilterView+Save.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SCFilterView+Save.swift"; sourceTree = "<group>"; };
+		78DD95972E5D6391005C7166 /* SCParameterEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterEditorView.swift; sourceTree = "<group>"; };
+		78DD95982E5D6391005C7166 /* SCParameterListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterListView.swift; sourceTree = "<group>"; };
+		78DD95992E5D6391005C7166 /* SCPhotoInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoInfoView.swift; sourceTree = "<group>"; };
+		78DD959A2E5D6391005C7166 /* SCPhotoPreviewToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoPreviewToolbar.swift; sourceTree = "<group>"; };
+		78DD959C2E5D6391005C7166 /* SCPhotoZoomView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoZoomView.swift; sourceTree = "<group>"; };
+		78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoPreviewVC.swift; sourceTree = "<group>"; };
 		8DEB818EFD478EA8CA72924F /* Pods-SparkCamera.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCamera.release.xcconfig"; path = "Target Support Files/Pods-SparkCamera/Pods-SparkCamera.release.xcconfig"; sourceTree = "<group>"; };
 		E7C103E5C423F592342A2FB6 /* Pods_SparkCamera.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_SparkCamera.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -265,8 +267,9 @@
 		7822E1712D40DC2C006186D1 /* PhotoPreview */ = {
 			isa = PBXGroup;
 			children = (
+				78DD95AC2E5D65BC005C7166 /* VC */,
+				78DD959D2E5D6391005C7166 /* Views */,
 				78436A9C2E487A4000F39649 /* Models */,
-				78436AA82E487A4000F39649 /* Views */,
 			);
 			path = PhotoPreview;
 			sourceTree = "<group>";
@@ -333,23 +336,6 @@
 			path = Models;
 			sourceTree = "<group>";
 		};
-		78436AA82E487A4000F39649 /* Views */ = {
-			isa = PBXGroup;
-			children = (
-				78436A9E2E487A4000F39649 /* SCFilterAdjustView.swift */,
-				78436A9F2E487A4000F39649 /* SCFilterOptionView.swift */,
-				78436AA02E487A4000F39649 /* SCFilterView.swift */,
-				78436AA12E487A4000F39649 /* SCFilterView+Save.swift */,
-				78436AA22E487A4000F39649 /* SCParameterEditorView.swift */,
-				78436AA32E487A4000F39649 /* SCParameterListView.swift */,
-				78436AA42E487A4000F39649 /* SCPhotoInfoView.swift */,
-				78436AA52E487A4000F39649 /* SCPhotoPreviewToolbar.swift */,
-				78436AA62E487A4000F39649 /* ../SCPhotoPreviewVC.swift */,
-				78436AA72E487A4000F39649 /* SCPhotoZoomView.swift */,
-			);
-			path = Views;
-			sourceTree = "<group>";
-		};
 		7868A8B02D140E8F00CBB2FB = {
 			isa = PBXGroup;
 			children = (
@@ -387,6 +373,31 @@
 				780DDC212D267B66000CA610 /* Utilities */,
 			);
 			path = SparkCamera;
+			sourceTree = "<group>";
+		};
+		78DD959D2E5D6391005C7166 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				78DD95902E5D6391005C7166 /* OptimizationValidation.swift */,
+				78DD95912E5D6391005C7166 /* SCFilterAdjustView.swift */,
+				78DD95922E5D6391005C7166 /* SCFilterOptionView.swift */,
+				78DD95932E5D6391005C7166 /* SCFilterView.swift */,
+				78DD95942E5D6391005C7166 /* SCFilterView+Save.swift */,
+				78DD95972E5D6391005C7166 /* SCParameterEditorView.swift */,
+				78DD95982E5D6391005C7166 /* SCParameterListView.swift */,
+				78DD95992E5D6391005C7166 /* SCPhotoInfoView.swift */,
+				78DD959A2E5D6391005C7166 /* SCPhotoPreviewToolbar.swift */,
+				78DD959C2E5D6391005C7166 /* SCPhotoZoomView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		78DD95AC2E5D65BC005C7166 /* VC */ = {
+			isa = PBXGroup;
+			children = (
+				78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */,
+			);
+			path = VC;
 			sourceTree = "<group>";
 		};
 		88AE9370E3F73C4E988C86BC /* Frameworks */ = {
@@ -523,6 +534,7 @@
 				783345CE2D2BC01700CD3D67 /* SCScaleSlider.swift in Sources */,
 				7822E18B2D40DC2C006186D1 /* SCToolType.swift in Sources */,
 				7822E1872D40DC2C006186D1 /* HomeVC.swift in Sources */,
+				78DD95AD2E5D65BC005C7166 /* SCPhotoPreviewVC.swift in Sources */,
 				7822E1812D40DC2C006186D1 /* SCCameraVC+ToolOptionsDelegate.swift in Sources */,
 				780DDCDA2D268365000CA610 /* SCUtils.swift in Sources */,
 				7822E1862D40DC2C006186D1 /* SwiftMessages+Extension.swift in Sources */,
@@ -533,19 +545,9 @@
 				780DDCD42D268365000CA610 /* SCGridView.swift in Sources */,
 				7822E1A02D40DC2C006186D1 /* SCCameraToolOptionsView.swift in Sources */,
 				780DDCD62D268365000CA610 /* SCLensModel.swift in Sources */,
-				78436AA92E487A4000F39649 /* SCFilterOptionView.swift in Sources */,
-				78436AAA2E487A4000F39649 /* SCPhotoPreviewToolbar.swift in Sources */,
-				78436AAC2E487A4000F39649 /* SCFilterView+Save.swift in Sources */,
 				78436AAD2E487A4000F39649 /* SCFilterParameter.swift in Sources */,
-				78436AAE2E487A4000F39649 /* SCPhotoInfoView.swift in Sources */,
-				78436AAF2E487A4000F39649 /* ../SCPhotoPreviewVC.swift in Sources */,
 				78436AB02E487A4000F39649 /* SCFilterTemplate.swift in Sources */,
-				78436AB12E487A4000F39649 /* SCPhotoZoomView.swift in Sources */,
-				78436AB22E487A4000F39649 /* SCParameterEditorView.swift in Sources */,
 				78436AB32E487A4000F39649 /* SCCustomFilter.swift in Sources */,
-				78436AB42E487A4000F39649 /* SCFilterAdjustView.swift in Sources */,
-				78436AB52E487A4000F39649 /* SCFilterView.swift in Sources */,
-				78436AB62E487A4000F39649 /* SCParameterListView.swift in Sources */,
 				78436AB72E487A4000F39649 /* SCCustomFilterManager.swift in Sources */,
 				780DDC222D267B66000CA610 /* UIFont+Custom.swift in Sources */,
 				7822E19F2D40DC2C006186D1 /* SCCameraToolCell.swift in Sources */,
@@ -553,6 +555,16 @@
 				7822E1842D40DC2C006186D1 /* SCActionSheet.swift in Sources */,
 				7822E17E2D40DC2C006186D1 /* SCCameraVC.swift in Sources */,
 				7822E19D2D40DC2C006186D1 /* TestVC.swift in Sources */,
+				78DD959E2E5D6391005C7166 /* SCFilterOptionView.swift in Sources */,
+				78DD959F2E5D6391005C7166 /* SCParameterEditorView.swift in Sources */,
+				78DD95A02E5D6391005C7166 /* OptimizationValidation.swift in Sources */,
+				78DD95A12E5D6391005C7166 /* SCFilterAdjustView.swift in Sources */,
+				78DD95A22E5D6391005C7166 /* SCParameterListView.swift in Sources */,
+				78DD95A32E5D6391005C7166 /* SCPhotoPreviewToolbar.swift in Sources */,
+				78DD95A42E5D6391005C7166 /* SCFilterView.swift in Sources */,
+				78DD95A52E5D6391005C7166 /* SCPhotoInfoView.swift in Sources */,
+				78DD95A92E5D6391005C7166 /* SCFilterView+Save.swift in Sources */,
+				78DD95AA2E5D6391005C7166 /* SCPhotoZoomView.swift in Sources */,
 				7822E1A22D40DC2C006186D1 /* SCLoadingView.swift in Sources */,
 				780DDCD92D268365000CA610 /* SCSession.swift in Sources */,
 				7822E1822D40DC2C006186D1 /* SCLensSelectorView.swift in Sources */,

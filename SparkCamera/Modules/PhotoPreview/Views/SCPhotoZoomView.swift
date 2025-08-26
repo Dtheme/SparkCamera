@@ -200,10 +200,17 @@ class SCPhotoZoomView: UIScrollView {
         let imageSize = image.size
         let viewSize = bounds.size
         
-        // 计算适合视图的图片大小
-        let widthRatio = viewSize.width / imageSize.width
-        let heightRatio = viewSize.height / imageSize.height
-        let minScale = min(widthRatio, heightRatio)
+        // 计算图片宽高比
+        let imageAspectRatio = imageSize.width / imageSize.height
+        let viewAspectRatio = viewSize.width / viewSize.height
+        
+        // 智能缩放策略：根据图片比例特征选择最佳显示尺寸
+        let minScale = calculateOptimalScale(
+            imageSize: imageSize,
+            viewSize: viewSize,
+            imageAspectRatio: imageAspectRatio,
+            viewAspectRatio: viewAspectRatio
+        )
         
         // 设置滚动视图的缩放范围
         minimumZoomScale = minScale
@@ -222,11 +229,40 @@ class SCPhotoZoomView: UIScrollView {
         gpuImageView.frame = CGRect(x: 0, y: 0, width: scaledWidth, height: scaledHeight)
         contentSize = CGSize(width: scaledWidth, height: scaledHeight)
         
-        // 居中图片
-        centerImage()
+        // 智能居中图片
+        centerImageWithEnhancedLogic()
     }
     
-    private func centerImage() {
+    /// 计算最优缩放比例，针对不同宽高比的图片提供最佳显示效果
+    private func calculateOptimalScale(imageSize: CGSize, viewSize: CGSize, imageAspectRatio: CGFloat, viewAspectRatio: CGFloat) -> CGFloat {
+        let widthRatio = viewSize.width / imageSize.width
+        let heightRatio = viewSize.height / imageSize.height
+        let standardMinScale = min(widthRatio, heightRatio)
+        
+        // 根据图片比例特征调整缩放策略
+        switch imageAspectRatio {
+        case 0.1...0.7: // 竖屏图片 (9:16 到 2:3)
+            // 竖屏图片优先保证宽度利用，适当放大以获得更好的视觉效果
+            return min(widthRatio, standardMinScale * 1.1)
+            
+        case 1.4...10.0: // 横屏图片 (7:5 到 超宽)
+            // 横屏图片（特别是超宽图片）优先保证高度利用
+            if imageAspectRatio > 2.1 { // 超宽图片 (21:10以上)
+                return min(heightRatio * 1.2, widthRatio)
+            }
+            return standardMinScale
+            
+        case 0.8...1.25: // 接近方形的图片
+            // 方形图片在保持比例的基础上，最大化利用屏幕空间
+            return standardMinScale * 1.05
+            
+        default:
+            return standardMinScale
+        }
+    }
+    
+    /// 增强的图片居中逻辑，支持更精确的居中计算和边界处理
+    private func centerImageWithEnhancedLogic() {
         guard let image = image else { return }
         
         let imageSize = image.size
@@ -235,7 +271,7 @@ class SCPhotoZoomView: UIScrollView {
             height: imageSize.height * zoomScale
         )
         
-        // 计算内容边距
+        // 计算精确的居中边距
         let verticalInset = max(0, (bounds.height - scaledSize.height) / 2)
         let horizontalInset = max(0, (bounds.width - scaledSize.width) / 2)
         
@@ -247,10 +283,54 @@ class SCPhotoZoomView: UIScrollView {
             right: horizontalInset
         )
         
-        // 如果是最小缩放比例，重置偏移量
-        if abs(zoomScale - minimumZoomScale) < 0.01 {
+        // 智能偏移量处理
+        handleContentOffset(scaledSize: scaledSize)
+        
+        // 确保内容在可见范围内
+        ensureContentVisibility()
+    }
+    
+    /// 处理内容偏移量，确保图片正确居中
+    private func handleContentOffset(scaledSize: CGSize) {
+        let isMinimumZoom = abs(zoomScale - minimumZoomScale) < 0.01
+        
+        if isMinimumZoom {
+            // 最小缩放时，重置偏移量实现完美居中
             contentOffset = .zero
+        } else {
+            // 缩放时保持当前中心点，但确保不超出边界
+            let maxOffsetX = max(0, scaledSize.width - bounds.width)
+            let maxOffsetY = max(0, scaledSize.height - bounds.height)
+            
+            let clampedOffsetX = min(max(contentOffset.x, 0), maxOffsetX)
+            let clampedOffsetY = min(max(contentOffset.y, 0), maxOffsetY)
+            
+            if clampedOffsetX != contentOffset.x || clampedOffsetY != contentOffset.y {
+                contentOffset = CGPoint(x: clampedOffsetX, y: clampedOffsetY)
+            }
         }
+    }
+    
+    /// 确保内容始终在可见范围内
+    private func ensureContentVisibility() {
+        // 对于非常小的图片，确保它们不会"消失"在边距中
+        let minimumVisibleSize: CGFloat = 50
+        
+        if gpuImageView.frame.width < minimumVisibleSize || gpuImageView.frame.height < minimumVisibleSize {
+            // 调整内边距，确保小图片可见
+            let adjustedInset = max(0, min(contentInset.top, bounds.height / 4))
+            contentInset = UIEdgeInsets(
+                top: adjustedInset,
+                left: max(0, min(contentInset.left, bounds.width / 4)),
+                bottom: adjustedInset,
+                right: max(0, min(contentInset.right, bounds.width / 4))
+            )
+        }
+    }
+    
+    /// 保持原有的centerImage方法，用于向后兼容
+    private func centerImage() {
+        centerImageWithEnhancedLogic()
     }
     
     // MARK: - Gesture Handlers
