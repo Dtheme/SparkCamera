@@ -1629,7 +1629,7 @@ extension SCPhotoPreviewVC: SCFilterViewDelegate {
                 ) { confirmed, text in
                     guard confirmed, let name = text, !name.isEmpty else { return }
                     do {
-                        let saved = try SCCustomFilterManager.shared.saveFilter(name: name, parameters: params)
+                        let _ = try SCCustomFilterManager.shared.saveFilter(name: name, parameters: params)
                         // 刷新预设列表：将自定义模板追加到展示中
                         let customTemplates = SCCustomFilterManager.shared.allFilters().map { $0.toTemplate() }
                         self.filterOptionView.templates = SCFilterTemplate.templates + customTemplates
@@ -1921,7 +1921,7 @@ private extension SCPhotoPreviewVC {
             parameterRedoStack[p] = []
         }
         // 同步当前编辑器
-        if let key = currentSelectedParameter.key {
+        if currentSelectedParameter.key != nil {
             let baseline = baselineParameters[currentSelectedParameter] ?? currentSelectedParameter.uiToEngine(currentSelectedParameter.defaultValue)
             let uiBaseline = currentSelectedParameter.engineToUi(baseline)
             parameterEditorView.setExternalValue(uiBaseline)

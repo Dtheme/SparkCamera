@@ -442,7 +442,7 @@ class SCFilterAdjustCell: UITableViewCell {
         guard let parameter = parameter else { return }
         
         // 根据参数范围选择合适的显示格式
-        let absValue = abs(value)
+        let _ = abs(value)
         let format: String
         if parameter.maxValue >= 10 {
             format = "%.0f"  // 大范围值（如对比度）使用整数

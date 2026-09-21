@@ -22,6 +22,13 @@ class SCCameraToolOptionCell: UICollectionViewCell {
         return label
     }()
     
+    private lazy var iconView: UIImageView = {
+        let view = UIImageView()
+        view.contentMode = .scaleAspectFit
+        view.isHidden = true
+        return view
+    }()
+    
     // MARK: - Initialization
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -34,6 +41,7 @@ class SCCameraToolOptionCell: UICollectionViewCell {
     
     // MARK: - Setup
     private func setupUI() {
+        contentView.addSubview(iconView)
         contentView.addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in
            make.edges.equalToSuperview().inset(8)
@@ -42,9 +50,35 @@ class SCCameraToolOptionCell: UICollectionViewCell {
     
     // MARK: - Configuration
     func configure(with title: String, isSelected: Bool) {
+        configure(with: title, previewImage: nil, isSelected: isSelected)
+    }
+    
+    func configure(with title: String, previewImage: UIImage?, isSelected: Bool) {
         titleLabel.text = title
         titleLabel.textColor = isSelected ? SCConstants.themeColor : .systemGray6
-        titleLabel.font = isSelected ? .systemFont(ofSize: 14, weight: .medium) : .systemFont(ofSize: 14)
+        
+        let hasImage = previewImage != nil
+        iconView.image = previewImage
+        iconView.isHidden = !hasImage
+        iconView.tintColor = isSelected ? SCConstants.themeColor : UIColor.white.withAlphaComponent(0.85)
+        
+        if hasImage {
+            titleLabel.font = isSelected ? .systemFont(ofSize: 12, weight: .medium) : .systemFont(ofSize: 12)
+            iconView.snp.remakeConstraints { make in
+                make.top.equalToSuperview().offset(20)
+                make.centerX.equalToSuperview()
+                make.size.equalTo(CGSize(width: 56, height: 42))
+            }
+            titleLabel.snp.remakeConstraints { make in
+                make.top.equalTo(iconView.snp.bottom).offset(6)
+                make.left.right.equalToSuperview().inset(2)
+            }
+        } else {
+            titleLabel.font = isSelected ? .systemFont(ofSize: 14, weight: .medium) : .systemFont(ofSize: 14)
+            titleLabel.snp.remakeConstraints { make in
+                make.edges.equalToSuperview().inset(8)
+            }
+        }
     }
 }
 
@@ -58,6 +92,12 @@ protocol SCCameraToolOptionsViewDelegate: AnyObject {
 public enum SCCameraToolOptionsViewType {
     case normal
     case scale
+    
+    /// 选项呈现方式的唯一判定入口：只有连续可调的曝光使用滑杆，
+    /// 其余工具（含 ISO 这类离散档位）都用普通选项列表
+    static func type(for toolType: SCToolType) -> SCCameraToolOptionsViewType {
+        return toolType == .exposure ? .scale : .normal
+    }
 }
 
 class SCCameraToolOptionsView: UIView {
@@ -130,16 +170,22 @@ class SCCameraToolOptionsView: UIView {
         return slider
     }()
     
+    /// 选项示例图缓存：previewImage 是带缩放绘制的计算属性，
+    /// 布局与出列都会高频访问，必须只解析一次
+    private var previewImages: [UIImage?] = []
+    
     // MARK: - Initialization
     init(toolType: SCToolType, options: [SCToolOption], selectedIndex: Int, itemTitle: String) {
         super.init(frame: .zero)
         self.toolType = toolType
         self.options = options
         self.selectedIndex = selectedIndex
+        self.previewImages = options.map { $0.previewImage }
         
-        // 根据工具类型决定视图类型
-        self.type = toolType == .exposure ? .scale : .normal
+        self.type = SCCameraToolOptionsViewType.type(for: toolType)
         self.titleLabel.text = itemTitle
+        // 图形化选项（带示例图）自释义，右上角悬浮标题会与缩略图重叠，隐藏
+        self.titleLabel.isHidden = previewImages.contains { $0 != nil }
         setupUI()
         configure(with: options)
     }
@@ -261,30 +307,25 @@ extension SCCameraToolOptionsView: UICollectionViewDataSource {
     }
     
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "OptionCell", for: indexPath) as! SCCameraToolOptionCell
-        let option = options[indexPath.item]
-        cell.configure(with: option.title, isSelected: indexPath.item == selectedIndex)
-        return cell
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "OptionCell", for: indexPath)
+        guard let optionCell = cell as? SCCameraToolOptionCell,
+              indexPath.item < options.count else { return cell }
+        optionCell.configure(with: options[indexPath.item].title,
+                             previewImage: previewImages[indexPath.item],
+                             isSelected: indexPath.item == selectedIndex)
+        return optionCell
     }
 }
 
 // MARK: - UICollectionViewDelegate
 extension SCCameraToolOptionsView: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        // 更新选中状态
+        guard indexPath.item < options.count else { return }
+        
         selectedIndex = indexPath.item
         collectionView.reloadData()
         
-        // 获取选中的选项
         let selectedOption = options[indexPath.item]
-        
-        // 打印选择信息
-        print("  [ToolOptions] 用户选择了新选项")
-        print("  [ToolOptions] 选中索引: \(indexPath.item)")
-        print("  [ToolOptions] 选中选项: \(selectedOption.title)")
-        print("  [ToolOptions] 选中状态: \(String(describing: selectedOption.state))")
-        
-        // 通知代理
         if let toolType = toolType {
             delegate?.optionsView(self, didSelect: selectedOption, for: toolType)
         }
@@ -294,8 +335,12 @@ extension SCCameraToolOptionsView: UICollectionViewDelegate {
 // MARK: - UICollectionViewDelegateFlowLayout
 extension SCCameraToolOptionsView: UICollectionViewDelegateFlowLayout {
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
-        let option = options[indexPath.item]
-        let width = (option.title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 14)]).width + 32
+        guard indexPath.item < options.count else { return .zero }
+        if previewImages[indexPath.item] != nil {
+            return CGSize(width: 76, height: collectionView.bounds.height)
+        }
+        let width = (options[indexPath.item].title as NSString)
+            .size(withAttributes: [.font: UIFont.systemFont(ofSize: 14)]).width + 32
         return CGSize(width: width, height: collectionView.bounds.height)
     }
     

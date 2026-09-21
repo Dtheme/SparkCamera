@@ -366,7 +366,7 @@ class SCScaleSlider: UIView {
         }
         
         // 刻度从左边缓冲区开始绘制，计算简单明确
-        let totalScaleWidth = CGFloat(totalSteps) * stepWidth
+        let _ = CGFloat(totalSteps) * stepWidth
         let screenWidth = UIScreen.main.bounds.width
         let scaleStartOffset = screenWidth  // 左边留一个屏幕宽度的缓冲区
 
@@ -564,7 +564,7 @@ class SCScaleSlider: UIView {
     
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
         let location = gesture.location(in: self)
-        let centerX = bounds.width / 2
+        let _ = bounds.width / 2
         
         let hitTestRect = CGRect(x: location.x - 20, y: 0, width: 40, height: bounds.height)
         guard hitTestRect.contains(CGPoint(x: location.x, y: location.y)) else { return }
@@ -737,8 +737,8 @@ class SCScaleSlider: UIView {
         
         // 更新刻度样式
         scaleView.subviews.forEach { view in
-            if let scale = view as? UIView, !(view is UILabel) {
-                scale.backgroundColor = style.scaleColor
+            if !(view is UILabel) {
+                view.backgroundColor = style.scaleColor
             }
             if let label = view as? UILabel {
                 label.textColor = style.mainScaleTextColor

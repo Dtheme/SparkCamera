@@ -34,24 +34,7 @@ public class SCToolItem {
     }
     
     public var title: String {
-        switch type {
-        case .flash:
-            return "闪光灯"
-        case .livePhoto:
-            return "实况照片"
-        case .ratio:
-            return "比例"
-        case .whiteBalance:
-            return "白平衡"
-        case .exposure:
-            return "曝光补偿"
-        case .shutterSpeed:
-            return "快门速度"
-        case .iso:
-            return "ISO"
-        case .timer:
-            return "延时拍摄"
-        }
+        return type.defaultTitle
     }
     
     public func setState(_ newState: SCToolState) {
@@ -90,19 +73,9 @@ public class SCToolItem {
             // 根据工具类型更新状态
             switch type {
             case .exposure:
-                if let exposureState = SCExposureState.custom(value: value) as? SCToolState {
-                    self.state = exposureState
-                }
+                self.state = SCExposureState.custom(value: value)
             case .iso:
-                if value == 0 {
-                    if let autoState = SCISOState.auto as? SCToolState {
-                        self.state = autoState
-                    }
-                } else {
-                    if let iso100State = SCISOState.iso100 as? SCToolState {
-                        self.state = iso100State
-                    }
-                }
+                self.state = (value == 0) ? SCISOState.auto : SCISOState.iso100
             default:
                 break
             }

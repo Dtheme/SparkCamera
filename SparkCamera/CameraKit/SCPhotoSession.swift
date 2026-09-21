@@ -134,15 +134,26 @@ extension SCSession.FlashMode {
                 return
             }
             
-            // 开始配置会话
+            let targetResolution = resolution
+            // Realm 对象是线程受限的，必须在当前线程读完设置再进入会话队列
+            let isRawMode = (SCCameraSettingsManager.shared.autoSaveMode == 2)
+            sessionQueue.async { [weak self] in
+                guard let self = self else { return }
+                self.applySessionPreset(for: targetResolution, isRawMode: isRawMode)
+            }
+        }
+    }
+    
+    /// 会话预设切换：必须在串行队列上执行，begin/commitConfiguration 会阻塞调用线程
+    private func applySessionPreset(for resolution: CGSize, isRawMode: Bool) {
             session.beginConfiguration()
+            defer { session.commitConfiguration() }
             
             // 计算目标比例
             let targetAspectRatio = resolution.width / resolution.height
             print("  [Photo Session] 目标比例: \(targetAspectRatio)")
             
             // 根据目标比例选择合适的预设；RAW 模式下强制使用 .photo 以启用 RAW/ProRAW 能力
-            let isRawMode = (SCCameraSettingsManager.shared.autoSaveMode == 2)
             if isRawMode {
                 session.sessionPreset = .photo
                 print("  [Photo Session] DNG 模式，强制会话预设为: photo")
@@ -167,14 +178,7 @@ extension SCSession.FlashMode {
                 }
             }
             
-            session.commitConfiguration()
-            
-            print("  [Photo Session] 会话配置完成")
-            print("  [Photo Session] - 会话预设: \(session.sessionPreset.rawValue)")
-            if let photoOutput = self.photoOutput {
-                print("  [Photo Session] - 高分辨率拍摄: \(photoOutput.isHighResolutionCaptureEnabled)")
-            }
-        }
+            print("  [Photo Session] 会话配置完成，预设: \(session.sessionPreset.rawValue)")
     }
 
     // 能力检测：是否支持 RAW（Bayer）
@@ -190,18 +194,9 @@ extension SCSession.FlashMode {
         let photoOutput = AVCapturePhotoOutput()
         self.photoOutput = photoOutput
         
-        // 配置照片输出
+        // 配置照片输出（实际挂载到会话由 configureInputs 在串行队列上完成，
+        // 避免与基类 setupCamera 的配置事务并发执行）
         photoOutput.isHighResolutionCaptureEnabled = true
-        print("  [Photo Session] 初始化照片输出:")
-        print("  [Photo Session] - 高分辨率拍摄: \(photoOutput.isHighResolutionCaptureEnabled)")
-        
-        // 添加照片输出
-        if session.canAddOutput(photoOutput) {
-            session.addOutput(photoOutput)
-            print("  [Photo Session] 照片输出已添加到会话")
-        } else {
-            print("⚠️ [Photo Session] 无法添加照片输出到会话")
-        }
         
         // 开始监听设备方向变化
         startDeviceOrientationNotifier()
@@ -289,6 +284,14 @@ extension SCSession.FlashMode {
 
         guard let photoOutput = self.photoOutput else {
             error(SCError.error("Photo output not available"))
+            return
+        }
+        
+        // 没有可用视频连接时 capturePhoto 会抛出无法捕获的 ObjC 异常直接崩溃，
+        // 例如相机不可用、会话被中断、或输入尚未装配完成
+        guard let connection = photoOutput.connection(with: .video),
+              connection.isActive, connection.isEnabled else {
+            error(SCError.error("相机尚未就绪，请稍后重试"))
             return
         }
         
@@ -382,12 +385,6 @@ extension SCSession.FlashMode {
                 // 手动对焦模式将在后续实现
                 break
             }
-            
-            // 添加对焦观察者
-            NotificationCenter.default.addObserver(self,
-                                                 selector: #selector(subjectAreaDidChange),
-                                                 name: .AVCaptureDeviceSubjectAreaDidChange,
-                                                 object: device)
             
             device.unlockForConfiguration()
             
@@ -905,73 +902,88 @@ extension SCSession.FlashMode {
     }
     
     private func configureInputs() {
-        session.beginConfiguration()
-        
-        // 移除现有输入
-        for input in session.inputs {
-            session.removeInput(input)
-        }
-        
-        // 移除现有输出
-        for output in session.outputs {
-            session.removeOutput(output)
-        }
-        
-        // 重新创建和配置照片输出
-        let newPhotoOutput = AVCapturePhotoOutput()
-        if session.canAddOutput(newPhotoOutput) {
-            session.addOutput(newPhotoOutput)
-            photoOutput = newPhotoOutput
+        // Realm 对象线程受限：先在调用线程取出比例设置，再进入会话队列
+        let ratioState = SCRatioState(rawValue: SCCameraSettingsManager.shared.ratioMode) ?? .ratio4_3
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
             
-            // 配置照片输出
-            newPhotoOutput.isHighResolutionCaptureEnabled = true
-            if let connection = newPhotoOutput.connection(with: .video) {
-                if connection.isVideoOrientationSupported {
+            self.session.beginConfiguration()
+            defer { self.session.commitConfiguration() }
+            
+            // 只替换输入；输出保持复用，避免每次切换镜头都重建 photoOutput
+            for input in self.session.inputs {
+                self.session.removeInput(input)
+            }
+            
+            if let photoOutput = self.photoOutput,
+               !self.session.outputs.contains(where: { $0 === photoOutput }) {
+                if self.session.canAddOutput(photoOutput) {
+                    self.session.addOutput(photoOutput)
+                } else {
+                    print("⚠️ [Photo Session] 无法添加照片输出到会话")
+                }
+            }
+            
+            do {
+                let deviceInput = try SCSession.captureDeviceInput(type: self.cameraPosition.deviceType)
+                guard self.session.canAddInput(deviceInput) else {
+                    print("⚠️ [Photo Session] 无法添加相机输入到会话")
+                    return
+                }
+                self.session.addInput(deviceInput)
+                self.captureDeviceInput = deviceInput
+                // 基类 setupCamera 赋的 videoInput 对应输入已被移除，
+                // 不同步会导致依赖 videoInput 的代码去配置一个不在会话里的设备
+                self.videoInput = deviceInput
+                self.enableSubjectAreaMonitoring(for: deviceInput.device)
+                self.discoverLensTopology(from: deviceInput.device)
+                if let lens = self.activeLens {
+                    self.updateZoomCapabilities(for: lens)
+                }
+                self.setDisplayZoom(1.0)
+                // 输入装配与能力探测都在会话队列上完成，回到主线程通知上层
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self else { return }
+                    self.delegate?.didChangeValue(session: self, value: self.displayZoomStops, key: "captureDeviceReady")
+                }
+                
+                // 输入变化后连接会重建，重新固定输出方向
+                if let connection = self.photoOutput?.connection(with: .video),
+                   connection.isVideoOrientationSupported {
                     connection.videoOrientation = .portrait
                 }
-            }
-            
-            print("  [Photo Session] 照片输出已添加到会话")
-            print("  [Photo Session] - 高分辨率拍摄: \(newPhotoOutput.isHighResolutionCaptureEnabled)")
-        } else {
-            print("⚠️ [Photo Session] 无法添加照片输出到会话")
-        }
-        
-        do {
-            let deviceInput = try SCSession.captureDeviceInput(type: cameraPosition.deviceType)
-            if session.canAddInput(deviceInput) {
-                session.addInput(deviceInput)
-                self.captureDeviceInput = deviceInput
                 
-                // 获取设备支持的最大分辨率
-                let maxResolution = deviceInput.device.activeFormat.highResolutionStillImageDimensions
-                let maxSize = min(CGFloat(maxResolution.width), CGFloat(maxResolution.height))
-                
-                // 根据当前比例模式设置分辨率
+                // 首次配置时按当前比例推导分辨率；resolution 由主线程持有（其 didSet 需要读取设置）
                 if self.resolution.width == 0 || self.resolution.height == 0 {
-                    let ratioMode = SCCameraSettingsManager.shared.ratioMode
-                    let targetSize: CGSize
-                    
-                    switch ratioMode {
-                    case 0: // 4:3
-                        targetSize = CGSize(width: maxSize * 0.75, height: maxSize)
-                    case 1: // 1:1
-                        targetSize = CGSize(width: maxSize, height: maxSize)
-                    case 2: // 16:9
-                        targetSize = CGSize(width: maxSize * 0.5625, height: maxSize)
-                    default:
-                        targetSize = CGSize(width: maxSize * 0.75, height: maxSize)
+                    let maxResolution = deviceInput.device.activeFormat.highResolutionStillImageDimensions
+                    let maxSize = min(CGFloat(maxResolution.width), CGFloat(maxResolution.height))
+                    let targetSize = CGSize(width: maxSize / ratioState.aspectRatio, height: maxSize)
+                    DispatchQueue.main.async { [weak self] in
+                        self?.resolution = targetSize
                     }
-                    
-                    print("  [Photo Session] 根据比例模式[\(ratioMode)]设置初始分辨率: \(targetSize.width) x \(targetSize.height)")
-                    self.resolution = targetSize
                 }
+            } catch {
+                print("Error configuring camera input: \(error.localizedDescription)")
             }
-        } catch {
-            print("Error configuring camera input: \(error.localizedDescription)")
         }
-        
-        session.commitConfiguration()
+    }
+    
+    /// 主体区域变化监听：注册一次并绑定当前设备，避免每次对焦重复注册观察者
+    private func enableSubjectAreaMonitoring(for device: AVCaptureDevice) {
+        NotificationCenter.default.removeObserver(self,
+                                                  name: .AVCaptureDeviceSubjectAreaDidChange,
+                                                  object: nil)
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(subjectAreaDidChange),
+                                               name: .AVCaptureDeviceSubjectAreaDidChange,
+                                               object: device)
+        do {
+            try device.lockForConfiguration()
+            device.isSubjectAreaChangeMonitoringEnabled = true
+            device.unlockForConfiguration()
+        } catch {
+            print("⚠️ [Focus] 开启主体区域监听失败: \(error.localizedDescription)")
+        }
     }
 
     override func setupPreviewLayer(in view: UIView, completion: (() -> Void)? = nil) {
@@ -995,8 +1007,8 @@ extension SCSession.FlashMode {
             self.isPreviewLayerSetup = true
             print("⏱️ [Preview Setup] Preview layer configured: +\(Date().timeIntervalSince(startTime))s")
             
-            // 3. 在后台线程启动会话
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            // 3. 在串行会话队列上启动会话
+            self.sessionQueue.async { [weak self] in
                 guard let self = self else { return }
                 if !self.isSessionRunning {
                     print("⏱️ [Preview Setup] Starting session: +\(Date().timeIntervalSince(startTime))s")
@@ -1049,65 +1061,236 @@ extension SCSession.FlashMode {
     }
 
     // MARK: - Session Setup
-    private func setupSession() {
-        session.beginConfiguration()
-        
-        // 设置会话质量
-        session.sessionPreset = .photo
-        
-        // 设置视频输入
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
-            print("无法获取相机设备")
-            session.commitConfiguration()
-            return
-        }
-        
-        do {
-            videoInput = try AVCaptureDeviceInput(device: device)
-            if session.canAddInput(videoInput!) {
-                session.addInput(videoInput!)
-            }
-        } catch {
-            print("设置视频输入失败: \(error)")
-            session.commitConfiguration()
-            return
-        }
-        
-        // 设置照片输出
-        photoOutput = AVCapturePhotoOutput()
-        if session.canAddOutput(photoOutput!) {
-            session.addOutput(photoOutput!)
-        }
-        
-        session.commitConfiguration()
-    }
-    
     // MARK: - Session Control
     func startSession() {
-        // 确保在后台线程调用
-        if Thread.isMainThread {
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                self?.startSession()
-            }
-            return
-        }
-        
-        if !session.isRunning {
-            session.startRunning()
-        }
+        start()
     }
     
     func stopSession() {
-        // 确保在后台线程调用
-        if Thread.isMainThread {
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                self?.stopSession()
+        stop()
+    }
+
+    // MARK: - 变焦
+    
+    /// 最长光学焦段之外允许的数码变焦倍数。
+    /// 设备本身能给到很夸张的倍率（三摄 maxAvailable 达 123），
+    /// 全部放开画质不可用，这里给一个有意义的裁切余量
+    private static let digitalZoomHeadroom: CGFloat = 4.0
+    
+    /// UI 倍率与设备 videoZoomFactor 的换算基准。
+    /// 含超广角的虚拟设备上 videoZoomFactor = 1.0 就是超广角（UI 记作 0.5x），
+    /// 切到广角的那个档位即为基准，因此 UI 倍率 = videoZoomFactor / zoomBaseFactor。
+    private(set) var zoomBaseFactor: CGFloat = 1.0
+    private(set) var minDisplayZoom: CGFloat = 1.0
+    private(set) var maxDisplayZoom: CGFloat = 1.0
+    /// 可用的标准倍率档位，对应镜头选择按钮
+    private(set) var displayZoomStops: [CGFloat] = [1.0]
+    
+    /// 当前 UI 倍率
+    var displayZoom: CGFloat {
+        guard let device = captureDeviceInput?.device else { return 1.0 }
+        return device.videoZoomFactor / zoomBaseFactor
+    }
+    
+    /// 设置 UI 倍率，返回钳制后的实际值
+    /// - Parameter ramp: 是否平滑过渡（点击档位按钮时使用，捏合时应直接跟手）
+    @discardableResult
+    func setDisplayZoom(_ zoom: CGFloat, ramp: Bool = false) -> CGFloat {
+        guard let device = captureDeviceInput?.device else { return 1.0 }
+        let clamped = min(max(zoom, minDisplayZoom), maxDisplayZoom)
+        let target = clamped * zoomBaseFactor
+        
+        do {
+            try device.lockForConfiguration()
+            if ramp {
+                device.ramp(toVideoZoomFactor: target, withRate: 12.0)
+            } else {
+                if device.isRampingVideoZoom { device.cancelVideoZoomRamp() }
+                device.videoZoomFactor = target
             }
+            device.unlockForConfiguration()
+            print("  [Zoom] 请求 \(zoom)x -> 钳制 \(clamped)x -> factor \(target) | 设备 \(device.localizedName) 实际 factor=\(device.videoZoomFactor) 基准=\(zoomBaseFactor) 范围=[\(device.minAvailableVideoZoomFactor), \(device.maxAvailableVideoZoomFactor)]")
+        } catch {
+            print("⚠️ [Zoom] 设置倍率失败: \(error.localizedDescription)")
+        }
+        return clamped
+    }
+    
+    /// 输入设备变化后重新计算可用倍率范围与档位
+    /// 一种可激活的后置镜头形态。
+    /// 虚拟多摄支持 0.5~3x 连续变焦但不支持自定义曝光；
+    /// 物理单摄反之。手动快门时在两者间调度，兼顾两种能力。
+    struct LensOption {
+        let device: AVCaptureDevice
+        /// 该设备 videoZoomFactor == 1.0 时对应的 UI 倍率
+        let nativeDisplayZoom: CGFloat
+        let isVirtual: Bool
+        var supportsManualExposure: Bool { device.isExposureModeSupported(.custom) }
+    }
+    
+    private(set) var virtualLens: LensOption?
+    private(set) var physicalLenses: [LensOption] = []
+    private(set) var activeLens: LensOption?
+    /// 是否为了手动快门而切到了物理镜头
+    private(set) var isManualExposureActive = false
+    /// 手动模式下当前生效的快门速度（秒），供换镜头后重新应用
+    private var manualShutterValue: Float = 0
+    
+    /// 探测当前摄像头的镜头拓扑，倍率一律以广角镜头为 1x 基准推导，
+    /// 不对任何机型做硬编码假设：
+    /// - 有虚拟多摄时，用它的 switchOver 档位精确换算各组成镜头的原生倍率
+    /// - 没有虚拟多摄时，退回逐颗发现物理镜头，用视场角推导倍率
+    /// - 只有一颗镜头时退化为 [1x]
+    private func discoverLensTopology(from device: AVCaptureDevice) {
+        let constituents = device.constituentDevices
+        
+        if constituents.count >= 2 {
+            let switchOvers = device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
+            // 各组成镜头在虚拟设备 factor 空间中的原生位置：第一颗为 1.0，其余为对应切换点
+            var nativeFactors: [CGFloat] = [1.0]
+            nativeFactors.append(contentsOf: switchOvers)
+            
+            if nativeFactors.count >= constituents.count {
+                // 以广角为 1x 基准——iOS 上所有机型的「1x」都定义为广角镜头
+                let wideIndex = constituents.firstIndex { $0.deviceType == .builtInWideAngleCamera } ?? 0
+                let wideFactor = nativeFactors[wideIndex]
+                let virtualNative = 1.0 / wideFactor
+                
+                virtualLens = LensOption(device: device, nativeDisplayZoom: virtualNative, isVirtual: true)
+                physicalLenses = constituents.enumerated().map { index, dev in
+                    LensOption(device: dev,
+                               nativeDisplayZoom: nativeFactors[index] / wideFactor,
+                               isVirtual: false)
+                }
+                activeLens = virtualLens
+                displayZoomStops = physicalLenses.map { $0.nativeDisplayZoom }.sorted()
+                logTopology(device)
+                return
+            }
+        }
+        
+        // 单颗镜头：尝试逐颗发现同侧的其他物理镜头，仍可用换镜头覆盖多个焦段
+        let position = device.position
+        let discovered = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera],
+            mediaType: .video,
+            position: position).devices
+        
+        virtualLens = nil
+        if discovered.count >= 2,
+           let wide = discovered.first(where: { $0.deviceType == .builtInWideAngleCamera }) {
+            // 无虚拟设备可参照，用视场角相对广角推导原生倍率
+            let wideHalfTan = tan(CGFloat(wide.activeFormat.videoFieldOfView) * .pi / 360)
+            physicalLenses = discovered.map { dev in
+                let halfTan = tan(CGFloat(dev.activeFormat.videoFieldOfView) * .pi / 360)
+                let native = halfTan > 0 ? wideHalfTan / halfTan : 1.0
+                return LensOption(device: dev,
+                                  nativeDisplayZoom: (native * 10).rounded() / 10,
+                                  isVirtual: false)
+            }.sorted { $0.nativeDisplayZoom < $1.nativeDisplayZoom }
+        } else {
+            physicalLenses = [LensOption(device: device, nativeDisplayZoom: 1.0, isVirtual: false)]
+        }
+        
+        activeLens = physicalLenses.first(where: { $0.device === device })
+            ?? physicalLenses.first(where: { $0.nativeDisplayZoom == 1.0 })
+            ?? physicalLenses.first
+        displayZoomStops = physicalLenses.map { $0.nativeDisplayZoom }.sorted()
+        logTopology(device)
+    }
+    
+    private func logTopology(_ device: AVCaptureDevice) {
+        let desc = physicalLenses
+            .map { "\($0.device.localizedName)@\($0.nativeDisplayZoom)x(manual=\($0.supportsManualExposure))" }
+            .joined(separator: ", ")
+        print("  [Lens] 虚拟=\(virtualLens?.device.localizedName ?? "无")；物理镜头=\(desc)")
+    }
+    
+    /// 切到某个标准档位。虚拟设备覆盖得到就平滑变焦，
+    /// 否则（手动快门形态、或机型本就没有虚拟多摄）换到对应的物理镜头
+    func selectZoomStop(_ stop: CGFloat, completion: ((CGFloat) -> Void)? = nil) {
+        let canZoomDirectly = (activeLens?.isVirtual ?? false)
+            && stop >= minDisplayZoom - 0.001 && stop <= maxDisplayZoom + 0.001
+        
+        if canZoomDirectly {
+            let applied = setDisplayZoom(stop, ramp: true)
+            completion?(applied)
             return
         }
         
-        if session.isRunning {
-            session.stopRunning()
+        let candidates = isManualExposureActive
+            ? physicalLenses.filter { $0.supportsManualExposure }
+            : physicalLenses
+        guard let lens = candidates.last(where: { $0.nativeDisplayZoom <= stop + 0.001 }) ?? candidates.first else {
+            let applied = setDisplayZoom(stop, ramp: true)
+            completion?(applied)
+            return
+        }
+        activateLens(lens, targetDisplayZoom: stop) { [weak self] in
+            completion?(self?.displayZoom ?? stop)
+        }
+    }
+    
+    /// 按当前激活镜头刷新可用倍率范围。displayZoom = videoZoomFactor × nativeDisplayZoom
+    private func updateZoomCapabilities(for lens: LensOption) {
+        zoomBaseFactor = 1.0 / lens.nativeDisplayZoom
+        minDisplayZoom = lens.device.minAvailableVideoZoomFactor * lens.nativeDisplayZoom
+        
+        // 上限 = 设备硬上限 与「最长光学焦段 × 数码余量」取小，二者都由机型决定
+        let longestOptical = displayZoomStops.last ?? 1.0
+        let deviceMax = lens.device.maxAvailableVideoZoomFactor * lens.nativeDisplayZoom
+        maxDisplayZoom = min(deviceMax, longestOptical * Self.digitalZoomHeadroom)
+        print("  [Zoom] 激活 \(lens.device.localizedName) 原生\(lens.nativeDisplayZoom)x 基准\(zoomBaseFactor) 范围 \(minDisplayZoom)~\(maxDisplayZoom) 档位 \(displayZoomStops)")
+    }
+    
+    /// 选出支持手动曝光、且原生倍率不超过目标倍率的最大者——优先用光学而非缩小裁切
+    func preferredPhysicalLens(for displayZoom: CGFloat) -> LensOption? {
+        let usable = physicalLenses.filter { $0.supportsManualExposure }
+        guard !usable.isEmpty else { return nil }
+        return usable.last(where: { $0.nativeDisplayZoom <= displayZoom + 0.001 }) ?? usable.first
+    }
+    
+    /// 切换实际捕获设备并尽量保持取景倍率；手动模式下会重新下发快门速度
+    func activateLens(_ lens: LensOption, targetDisplayZoom: CGFloat, completion: (() -> Void)? = nil) {
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            
+            if self.activeLens?.device === lens.device {
+                self.setDisplayZoom(targetDisplayZoom)
+                DispatchQueue.main.async { completion?() }
+                return
+            }
+            
+            self.session.beginConfiguration()
+            do {
+                let input = try AVCaptureDeviceInput(device: lens.device)
+                for existing in self.session.inputs { self.session.removeInput(existing) }
+                guard self.session.canAddInput(input) else {
+                    self.session.commitConfiguration()
+                    print("⚠️ [Lens] 无法激活 \(lens.device.localizedName)")
+                    DispatchQueue.main.async { completion?() }
+                    return
+                }
+                self.session.addInput(input)
+                self.captureDeviceInput = input
+                self.videoInput = input
+                self.activeLens = lens
+                if let connection = self.photoOutput?.connection(with: .video),
+                   connection.isVideoOrientationSupported {
+                    connection.videoOrientation = .portrait
+                }
+            } catch {
+                self.session.commitConfiguration()
+                print("⚠️ [Lens] 激活失败: \(error.localizedDescription)")
+                DispatchQueue.main.async { completion?() }
+                return
+            }
+            self.session.commitConfiguration()
+            
+            self.enableSubjectAreaMonitoring(for: lens.device)
+            self.updateZoomCapabilities(for: lens)
+            self.setDisplayZoom(targetDisplayZoom)
+            DispatchQueue.main.async { completion?() }
         }
     }
 
@@ -1125,7 +1308,6 @@ extension SCSession.FlashMode {
                 device.unlockForConfiguration()
                 return false
             }
-            print("设置闪光灯模式为：\(mode)")
         } catch {
             print("设置闪光灯失败: \(error)")
             return false
@@ -1336,71 +1518,142 @@ extension SCSession.FlashMode {
     }
 
     // MARK: - Shutter Speed Control
-    public func setShutterSpeed(_ value: Float, completion: ((Bool) -> Void)? = nil) -> Bool {
-        guard let device = videoInput?.device else {
-            print("  [Shutter Speed] 无法获取相机设备")
-            completion?(false)
-            return false
+    /// 诊断：打印当前设备及其组成镜头的曝光能力，用于确认虚拟多摄是否支持手动快门
+    public func logExposureCapabilities(_ tag: String) {
+        guard let device = captureDeviceInput?.device else {
+            print("  [ExposureCap][\(tag)] 无设备")
+            return
+        }
+        let fmt = device.activeFormat
+        print("  [ExposureCap][\(tag)] \(device.localizedName) type=\(device.deviceType.rawValue) 会话运行中=\(session.isRunning)")
+        print("  [ExposureCap][\(tag)] custom=\(device.isExposureModeSupported(.custom)) " +
+              "locked=\(device.isExposureModeSupported(.locked)) " +
+              "contAuto=\(device.isExposureModeSupported(.continuousAutoExposure)) " +
+              "当前模式=\(device.exposureMode.rawValue)")
+        print("  [ExposureCap][\(tag)] 曝光时长 [\(CMTimeGetSeconds(fmt.minExposureDuration)), \(CMTimeGetSeconds(fmt.maxExposureDuration))] " +
+              "ISO [\(fmt.minISO), \(fmt.maxISO)] 当前 dur=\(CMTimeGetSeconds(device.exposureDuration)) iso=\(device.iso)")
+        let customFormats = device.formats.filter { $0.isVideoBinned == false }.count
+        print("  [ExposureCap][\(tag)] 共 \(device.formats.count) 个格式，当前格式 \(fmt.formatDescription.dimensions.width)x\(fmt.formatDescription.dimensions.height)，非binned \(customFormats)")
+        for c in device.constituentDevices {
+            print("  [ExposureCap][\(tag)] 组成镜头 \(c.localizedName) type=\(c.deviceType.rawValue) custom=\(c.isExposureModeSupported(.custom))")
+        }
+    }
+    
+    /// 设备支持的曝光时长范围（秒）。不支持自定义曝光时返回 nil
+    public var supportedExposureDurationRange: ClosedRange<Float>? {
+        guard let device = captureDeviceInput?.device,
+              device.isExposureModeSupported(.custom) else { return nil }
+        let minSeconds = Float(CMTimeGetSeconds(device.activeFormat.minExposureDuration))
+        let maxSeconds = Float(CMTimeGetSeconds(device.activeFormat.maxExposureDuration))
+        return minSeconds...maxSeconds
+    }
+    
+    /// 设置快门速度（曝光时长）。value 为秒，0 表示回到自动曝光。
+    ///
+    /// 虚拟多摄不支持自定义曝光（真机实测：三摄 custom=false，三颗物理镜头各自 custom=true），
+    /// 因此手动档会自动切到与当前倍率匹配的物理镜头，回到自动档再切回虚拟设备恢复连续变焦。
+    /// - Parameter completion: 主线程回调 (是否生效, 设备实际生效的曝光时长秒数；自动档为 0)
+    public func setShutterSpeed(_ value: Float, completion: ((Bool, Float) -> Void)? = nil) {
+        let finish: (Bool, Float) -> Void = { success, applied in
+            if Thread.isMainThread {
+                completion?(success, applied)
+            } else {
+                DispatchQueue.main.async { completion?(success, applied) }
+            }
         }
         
+        // 自动档：回到虚拟设备，恢复 0.5~3x 连续变焦
+        guard value > 0 else {
+            manualShutterValue = 0
+            let wasManual = isManualExposureActive
+            isManualExposureActive = false
+            
+            if wasManual, let virtual = virtualLens, activeLens?.device !== virtual.device {
+                let zoom = displayZoom
+                activateLens(virtual, targetDisplayZoom: zoom) { [weak self] in
+                    self?.applyContinuousAutoExposure()
+                    finish(true, 0)
+                }
+            } else {
+                applyContinuousAutoExposure()
+                finish(true, 0)
+            }
+            return
+        }
+        
+        manualShutterValue = value
+        
+        // 当前设备已支持自定义曝光，直接下发
+        if let device = captureDeviceInput?.device, device.isExposureModeSupported(.custom) {
+            isManualExposureActive = !(activeLens?.isVirtual ?? true)
+            applyCustomExposure(value, on: device, completion: finish)
+            return
+        }
+        
+        // 否则切到支持手动曝光的物理镜头，并尽量保持当前取景倍率
+        let zoom = displayZoom
+        guard let target = preferredPhysicalLens(for: zoom) else {
+            print("⚠️ [Shutter Speed] 无可用于手动曝光的镜头")
+            finish(false, 0)
+            return
+        }
+        print("  [Shutter Speed] 当前设备不支持手动曝光，切换到 \(target.device.localizedName)")
+        isManualExposureActive = true
+        activateLens(target, targetDisplayZoom: zoom) { [weak self] in
+            guard let self = self, let device = self.captureDeviceInput?.device else {
+                finish(false, 0)
+                return
+            }
+            self.applyCustomExposure(value, on: device, completion: finish)
+        }
+    }
+    
+    private func applyContinuousAutoExposure() {
+        guard let device = captureDeviceInput?.device else { return }
         do {
             try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            if device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            print("  [Shutter Speed] 已切换到自动曝光")
+        } catch {
+            print("  [Shutter Speed] 恢复自动曝光失败: \(error.localizedDescription)")
+        }
+    }
+    
+    private func applyCustomExposure(_ value: Float, on device: AVCaptureDevice,
+                                     completion: @escaping (Bool, Float) -> Void) {
+        guard device.isExposureModeSupported(.custom) else {
+            completion(false, 0)
+            return
+        }
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
             
-            // 检查设备是否支持自定义曝光模式
-            if device.isExposureModeSupported(.custom) {
-                if value == 0 {
-                    // 值为0时，切换到自动曝光模式
-                    device.exposureMode = .continuousAutoExposure
-                    print("  [Shutter Speed] 切换到自动曝光模式")
-                    device.unlockForConfiguration()
-                    completion?(true)
-                    return true
-                } else {
-                    // 设置自定义曝光模式
-                    device.exposureMode = .custom
-                    
-                    // 禁用自动曝光补偿
-                    if device.isExposurePointOfInterestSupported {
-                        device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5)
-                    }
-                    
-                    // 将快门速度值转换为 CMTime
-                    // value 表示秒数，例如 value = 0.001 表示 1/1000 秒
-                    let seconds = value
-                    print("  [Shutter Speed] 设置快门速度：\(seconds)秒 (1/\(Int(1/seconds))秒)")
-                    let shutterSpeed = CMTimeMakeWithSeconds(Float64(seconds), preferredTimescale: 1000000)
-                    
-                    // 获取设备支持的快门速度范围
-                    let minDuration = device.activeFormat.minExposureDuration
-                    let maxDuration = device.activeFormat.maxExposureDuration
-                    print("  [Shutter Speed] 设备支持的快门速度范围：[\(CMTimeGetSeconds(minDuration))秒, \(CMTimeGetSeconds(maxDuration))秒]")
-                    
-                    // 确保快门速度在有效范围内
-                    let clampedDuration = min(max(shutterSpeed, minDuration), maxDuration)
-                    
-                    // 使用固定的 ISO 值
-                    let baseISO = device.activeFormat.minISO
-                    print("  [Shutter Speed] 使用固定 ISO 值：\(baseISO)")
-                    
-                    // 设置曝光时间和 ISO
-                    device.setExposureModeCustom(duration: clampedDuration, iso: baseISO) { _ in
-                        print("  [Shutter Speed] 设置完成 - 快门速度: \(CMTimeGetSeconds(clampedDuration))秒, ISO: \(baseISO)")
-                        completion?(true)
-                    }
-                }
-                
-                device.unlockForConfiguration()
-                return true
-            } else {
-                print("⚠️ [Shutter Speed] 设备不支持自定义曝光模式")
-                device.unlockForConfiguration()
-                completion?(false)
-                return false
+            let minDuration = device.activeFormat.minExposureDuration
+            let maxDuration = device.activeFormat.maxExposureDuration
+            let requested = CMTimeMakeWithSeconds(Float64(value), preferredTimescale: 1_000_000)
+            let duration = min(max(requested, minDuration), maxDuration)
+            
+            // 保留当前 ISO：快门与 ISO 是两个独立的工具，
+            // 强制取 minISO 会冲掉用户的 ISO 设置，高速快门下画面还会几乎全黑
+            let iso = min(max(device.iso, device.activeFormat.minISO), device.activeFormat.maxISO)
+            
+            // 以显式钳制后的值为准：格式的 min/maxExposureDuration 才是权威能力边界。
+            // 回调瞬间读 device.exposureDuration 拿到的往往是过渡中的中间值，
+            // 据此判断会误报「设备不支持」
+            let effective = Float(CMTimeGetSeconds(duration))
+            device.exposureMode = .custom
+            device.setExposureModeCustom(duration: duration, iso: iso) { _ in
+                print("  [Shutter Speed] \(device.localizedName) 请求 \(value)s -> 采用 \(effective)s " +
+                      "(瞬时读回 \(CMTimeGetSeconds(device.exposureDuration))s, ISO \(device.iso))")
+                completion(true, effective)
             }
         } catch {
             print("  [Shutter Speed] 设置失败: \(error.localizedDescription)")
-            completion?(false)
-            return false
+            completion(false, 0)
         }
     }
 

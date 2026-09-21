@@ -15,6 +15,18 @@ extension SCCameraVC: SCSessionDelegate {
 
     func didChangeValue(session: SCSession, value: Any, key: String) {
         switch key {
+        case "captureDeviceReady":
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.photoSession.logExposureCapabilities("deviceReady")
+                self.setupLensSelector()
+                self.applySavedShutterSpeed()
+                // 会话跑起来、格式稳定后再查一次，排除查询过早的可能
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+                    self?.photoSession.logExposureCapabilities("afterRunning")
+                }
+            }
+            
         case "devicePosition":
             if let position = value as? AVCaptureDevice.Position {
                 let message = position == .front ? "已切换到前置摄像头" : "已切换到后置摄像头"
@@ -81,7 +93,7 @@ extension SCCameraVC: SCSessionDelegate {
             }
             
         case "photo":
-            if let photo = value as? UIImage {
+            if value is UIImage {
                 DispatchQueue.main.async { [weak self] in
                     guard let self = self else { return }
                     

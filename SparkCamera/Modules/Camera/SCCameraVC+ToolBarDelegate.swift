@@ -112,17 +112,21 @@ extension SCCameraVC: SCCameraToolBarDelegate {
             print("  [LivePhoto] 当前实际实况照片状态: \(defaultState)")
             
         case .shutterSpeed:
-            // 获取保存的快门速度设置
-            let savedShutterSpeedValue = SCCameraSettingsManager.shared.shutterSpeedValue
-            print("  [ShutterSpeed] 数据库中保存的快门速度值: \(savedShutterSpeedValue)")
-            let shutterSpeedStates: [SCShutterSpeedState] = [.auto, .speed1_1000, .speed1_500, .speed1_250, .speed1_125, .speed1_60, .speed1_30]
-            if let shutterSpeedState = shutterSpeedStates.first(where: { $0.value == savedShutterSpeedValue }) {
-                item.setState(shutterSpeedState)
+            // 此时会话必定已在出流，是查询曝光能力最可靠的时机
+            photoSession.logExposureCapabilities("openTool")
+            let shutterSpeedState = SCShutterSpeedState.state(
+                forStoredValue: SCCameraSettingsManager.shared.shutterSpeedValue)
+            item.setState(shutterSpeedState)
+            item.isSelected = true
+            toolBar.updateItem(item)
+            
+        case .composition:
+            // 恢复保存的构图辅助线状态
+            let savedMode = SCCameraSettingsManager.shared.compositionGuideMode
+            if let compositionState = SCCompositionType(rawValue: savedMode) {
+                item.setState(compositionState)
                 item.isSelected = true
                 toolBar.updateItem(item)
-                print("  [ShutterSpeed] 选中保存的状态: \(shutterSpeedState.title)")
-                print("  [ShutterSpeed] 快门速度值: \(shutterSpeedState.value)")
-                print("  [ShutterSpeed] 当前实际快门速度状态: \(shutterSpeedState)")
             }
         }
     }
@@ -193,6 +197,10 @@ extension SCCameraVC: SCCameraToolBarDelegate {
                     let generator = UIImpactFeedbackGenerator(style: .light)
                     generator.impactOccurred()
                 }
+            }
+        } else if item.type == .composition {
+            if let compositionState = item.state as? SCCompositionType {
+                applyCompositionGuide(compositionState)
             }
         } else if item.type == .ratio {
             if let ratioState = item.state as? SCRatioState {
@@ -274,30 +282,31 @@ extension SCCameraVC: SCCameraToolBarDelegate {
             }
         } else if item.type == .shutterSpeed {
             if let shutterSpeedState = item.state as? SCShutterSpeedState {
-                print("  [ShutterSpeed] 选择快门速度状态：\(shutterSpeedState.title)")
-                // 更新相机快门速度
-                photoSession.setShutterSpeed(shutterSpeedState.value) { success in
-                    if success {
-                        // 保存到数据库
-                        SCCameraSettingsManager.shared.shutterSpeedValue = shutterSpeedState.value
-                        
-                        // 显示状态更新提示
-                        DispatchQueue.main.async {
-                            let view = MessageView.viewFromNib(layout: .statusLine)
-                            view.configureTheme(.success)
-                            view.configureContent(title: "", body: shutterSpeedState == .auto ? "自动快门速度" : "快门速度：1/\(Int(1/shutterSpeedState.value))秒")
-                            SwiftMessages.show(view: view)
-                            
-                            // 添加触觉反馈
-                            let generator = UIImpactFeedbackGenerator(style: .light)
-                            generator.impactOccurred()
-                        }
-                    } else {
-                        // 设置失败时显示错误提示
-                        DispatchQueue.main.async {
-                            SwiftMessages.showErrorMessage("设置快门速度失败")
-                        }
+                // completion 已保证在主线程回调
+                photoSession.setShutterSpeed(shutterSpeedState.value) { [weak self] success, applied in
+                    guard let self = self else { return }
+                    guard success else {
+                        // 失败时回退工具项状态，避免 UI 显示的档位与实际不一致
+                        let restored = SCShutterSpeedState.state(
+                            forStoredValue: SCCameraSettingsManager.shared.shutterSpeedValue)
+                        item.setState(restored)
+                        self.toolBar.updateItem(item)
+                        SwiftMessages.showErrorMessage("当前镜头不支持手动快门")
+                        return
                     }
+                    
+                    // 以设备实际生效值为准：请求超出设备能力时会被钳制，
+                    // 按请求值展示会让界面显示一个从未达到的速度
+                    let effective = SCShutterSpeedState.state(forStoredValue: applied)
+                    SCCameraSettingsManager.shared.shutterSpeedValue = effective.value
+                    if effective != shutterSpeedState {
+                        item.setState(effective)
+                        self.toolBar.updateItem(item)
+                        SwiftMessages.showInfoMessage("设备不支持 \(shutterSpeedState.title)，已设为 \(effective.title)")
+                    } else {
+                        SwiftMessages.showSuccessMessage(effective.announcement)
+                    }
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 }
             }
         }
@@ -321,38 +330,11 @@ extension SCCameraVC: SCCameraToolBarDelegate {
         case .livePhoto:
             // 实况照片功能待实现
             SwiftMessages.showInfoMessage("实况照片功能待开发")
-        case .ratio, .whiteBalance, .exposure, .iso, .timer:
+        case .ratio, .whiteBalance, .exposure, .iso, .timer, .composition:
             break
         case .shutterSpeed:
-            if let shutterSpeedState = item.state as? SCShutterSpeedState {
-                let nextState = shutterSpeedState.nextState()
-                // 更新工具项状态
-                item.setState(nextState)
-                toolBar.updateItem(item)
-                
-                // 设置快门速度
-                photoSession.setShutterSpeed(nextState.value) { success in
-                    if success {
-                        // 保存快门速度状态
-                        SCCameraSettingsManager.shared.shutterSpeedValue = nextState.value
-                        
-                        // 添加触觉反馈
-                        let generator = UIImpactFeedbackGenerator(style: .light)
-                        generator.impactOccurred()
-                        
-                        // 显示状态更新提示
-                        let message = nextState.value == 0 ? "自动快门速度" : "快门速度: 1/\(Int(1/nextState.value))秒"
-                        DispatchQueue.main.async {
-                            SwiftMessages.showSuccessMessage(message)
-                        }
-                    } else {
-                        // 设置失败时显示错误提示
-                        DispatchQueue.main.async {
-                            SwiftMessages.showErrorMessage("设置快门速度失败")
-                        }
-                    }
-                }
-            }
+            // 快门速度不支持状态直切（supportsStateToggle 为 false），仅通过选项列表设置
+            break
         }
     }
     

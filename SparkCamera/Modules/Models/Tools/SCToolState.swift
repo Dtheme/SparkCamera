@@ -315,21 +315,45 @@ public enum SCShutterSpeedState: Float, CaseIterable {
     case speed1_2 = 0.5         // 1/2s
     case speed1 = 1.0           // 1s
     
+    /// 工具栏中可选的档位。与本枚举同源，避免选项与状态两份清单各自维护
+    public static let selectableCases: [SCShutterSpeedState] = [
+        .auto, .speed1_1000, .speed1_500, .speed1_250, .speed1_125, .speed1_60, .speed1_30
+    ]
+    
+    /// 显式书写而非由 rawValue 反算：1/60s 存的是 0.0167，
+    /// Int(1/0.0167) 会截断成 59，1/15s 会变 14，1/4s 会被格式化成 "0.3s"
     public var title: String {
         switch self {
-        case .auto:
-            return "自动"
-        default:
-            if self.rawValue < 0.1 {
-                return "1/\(Int(1/self.rawValue))s"
-            } else {
-                return String(format: "%.1fs", self.rawValue)
-            }
+        case .auto:       return "自动"
+        case .speed1_1000: return "1/1000s"
+        case .speed1_500:  return "1/500s"
+        case .speed1_250:  return "1/250s"
+        case .speed1_125:  return "1/125s"
+        case .speed1_60:   return "1/60s"
+        case .speed1_30:   return "1/30s"
+        case .speed1_15:   return "1/15s"
+        case .speed1_8:    return "1/8s"
+        case .speed1_4:    return "1/4s"
+        case .speed1_2:    return "1/2s"
+        case .speed1:      return "1s"
         }
+    }
+    
+    /// 提示文案：自动档不带数值
+    public var announcement: String {
+        return self == .auto ? "自动快门速度" : "快门速度：\(title)"
     }
     
     public var value: Float {
         return self.rawValue
+    }
+    
+    /// 按存储值找回档位。Float 精确匹配不可靠（跨类型转换会丢精度），改用最近邻
+    public static func state(forStoredValue value: Float) -> SCShutterSpeedState {
+        if value == 0 { return .auto }
+        return selectableCases
+            .filter { $0 != .auto }
+            .min(by: { abs($0.rawValue - value) < abs($1.rawValue - value) }) ?? .auto
     }
 }
 
@@ -339,4 +363,13 @@ extension SCShutterSpeedState: SCToolState {
     }
     
     public func nextState() -> SCShutterSpeedState { return self }
+}
+
+extension SCShutterSpeedState: SCToolOption {
+    public var state: SCToolState { return self }
+    
+    public var isSelected: Bool {
+        get { return SCCameraSettingsManager.shared.shutterSpeedValue == rawValue }
+        set { }
+    }
 } 

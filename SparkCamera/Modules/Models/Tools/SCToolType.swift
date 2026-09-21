@@ -20,6 +20,7 @@ public enum SCToolType {
     case shutterSpeed // 快门速度
     case iso          // ISO
     case timer        // 计时器
+    case composition  // 构图辅助线
     
     /// 默认图标
     public var defaultIcon: UIImage? {
@@ -40,6 +41,8 @@ public enum SCToolType {
             return UIImage(systemName: "camera.aperture")
         case .timer:
             return UIImage(systemName: "timer")
+        case .composition:
+            return UIImage(systemName: "squareshape.split.3x3")
         }
     }
     
@@ -62,6 +65,8 @@ public enum SCToolType {
             return "ISO"
         case .timer:
             return "延时拍摄"
+        case .composition:
+            return "构图"
         }
     }
     
@@ -112,15 +117,8 @@ public enum SCToolType {
                 SCExposureOption.positive2
             ]
         case .shutterSpeed:
-            return [
-                SCShutterSpeedOption.auto,
-                SCShutterSpeedOption.speed1_1000,
-                SCShutterSpeedOption.speed1_500,
-                SCShutterSpeedOption.speed1_250,
-                SCShutterSpeedOption.speed1_125,
-                SCShutterSpeedOption.speed1_60,
-                SCShutterSpeedOption.speed1_30
-            ]
+            return SCShutterSpeedState.selectableCases
+            
         case .iso:
             return [
                 SCISOOption.auto,
@@ -141,6 +139,8 @@ public enum SCToolType {
                 SCLivePhotoOption.on,
                 SCLivePhotoOption.off
             ]
+        case .composition:
+            return SCCompositionType.allCases
         }
     }
 } 

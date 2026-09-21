@@ -108,6 +108,9 @@ class SCCameraToolBar: UIView {
         isAnimating = true
         isCollapsed = true
         activeItem = item
+        // 折叠态只展示钉在左侧的激活项，没有可滚动内容；
+        // 允许滚动会触发布局刷新，把该 cell 弹回它的原始布局位置（常在屏幕外）
+        collectionView.isScrollEnabled = false
         
         // 保存原始状态
         originalFrame = frame
@@ -206,19 +209,14 @@ class SCCameraToolBar: UIView {
     }
     
     func expandToolBar() {
-        guard isCollapsed else { return }
+        guard isCollapsed, !isAnimating else { return }
         isAnimating = true
         
-        // 隐藏选项视图
-        if let optionsView = optionsView {
-            optionsView.hide()
-            optionsView.removeFromSuperview()
-            self.optionsView = nil
-        }
+        dismissOptionsView()
         
         if let activeItem = activeItem {
             // 重置 item 的选中状态
-            var updatedItem = activeItem
+            let updatedItem = activeItem
             updatedItem.isSelected = false
             updateItem(updatedItem)
 
@@ -246,15 +244,10 @@ class SCCameraToolBar: UIView {
             // 恢复 collectionView 的滚动位置
             self.collectionView.setContentOffset(self.originalContentOffset, animated: false)
             
-            // 恢复所有 cell 的位置
+            // 恢复可见 cell 的位置（屏幕外的 cell 由 cellForItemAt 按状态配置，
+            // 严禁在数据源之外 dequeue —— 会污染复用池导致 _updateVisibleCellsNow 断言崩溃）
             for (indexPath, originalFrame) in self.originalCellFrames {
-                // 获取 cell 或创建新的 cell 如果不可见
-                let cell = self.collectionView.cellForItem(at: indexPath) ?? {
-                    let cell = self.collectionView.dequeueReusableCell(withReuseIdentifier: SCCameraToolCell.reuseIdentifier, for: indexPath)
-                    cell.frame = originalFrame
-                    return cell
-                }()
-                
+                guard let cell = self.collectionView.cellForItem(at: indexPath) else { continue }
                 cell.frame = originalFrame
                 if let activeItem = self.activeItem, 
                    let index = self.items.firstIndex(where: { $0.type == activeItem.type }),
@@ -267,23 +260,37 @@ class SCCameraToolBar: UIView {
                 }
             }
         }) { _ in
-            // 第二步：显示所有 cells
-            let totalCells = self.originalCellFrames.count
+            // 第二步：显示可见 cells（同样不做非法 dequeue）
+            let visiblePairs: [(UICollectionViewCell, CGRect)] = self.originalCellFrames.compactMap { indexPath, originalFrame in
+                self.collectionView.cellForItem(at: indexPath).map { ($0, originalFrame) }
+            }
+            
+            let finishExpand = {
+                self.originalLayoutAttributes.removeAll()
+                self.originalCellFrames.removeAll()
+                self.isCollapsed = false
+                self.isAnimating = false
+                self.collectionView.isScrollEnabled = true
+                
+                // 屏幕外恢复的 cell 由 cellForItemAt 按展开态重新配置
+                self.collectionView.reloadData()
+                
+                if let activeItem = self.activeItem {
+                    let optionType = SCCameraToolOptionsViewType.type(for: activeItem.type)
+                    self.delegate?.toolBar(self, didFinishAnimate: activeItem, optionType: optionType)
+                    self.activeItem = nil
+                }
+            }
+            
+            guard !visiblePairs.isEmpty else {
+                finishExpand()
+                return
+            }
+            
+            let totalCells = visiblePairs.count
             var completedCells = 0
             
-            UIView.animate(withDuration: 0.25,
-                         delay: 0,
-                         options: [.curveEaseOut],
-                         animations: {
-            // 显示所有 cells
-            for (indexPath, originalFrame) in self.originalCellFrames {
-                // 获取 cell 或创建新的 cell 如果不可见
-                let cell = self.collectionView.cellForItem(at: indexPath) ?? {
-                    let cell = self.collectionView.dequeueReusableCell(withReuseIdentifier: SCCameraToolCell.reuseIdentifier, for: indexPath)
-                    cell.frame = originalFrame
-                    return cell
-                }()
-                
+            for (cell, originalFrame) in visiblePairs {
                 cell.frame = originalFrame
                 cell.isHidden = false
                 UIView.animate(withDuration: 0.2,
@@ -293,38 +300,10 @@ class SCCameraToolBar: UIView {
                         cell.alpha = 1
                     }, completion: { _ in
                         completedCells += 1
-                        // 当所有 cell 动画都完成时
                         if completedCells == totalCells {
-                            // 清理状态
-                            self.originalLayoutAttributes.removeAll()
-                            self.originalCellFrames.removeAll()
-                            self.isCollapsed = false
-                            self.isAnimating = false
-                            
-                            // 通知代理动画完成
-                            if let activeItem = self.activeItem {
-                                // 根据工具类型确定选项类型
-                                let optionType: SCCameraToolOptionsViewType
-                                switch activeItem.type {
-                                case .exposure, .iso:
-                                    // 对于支持滑块的工具，使用 scale 类型
-                                    optionType = .scale
-                                default:
-                                    // 对于其他工具，使用 normal 类型
-                                    optionType = .normal
-                                }
-                                
-                                // 通知代理动画完成，让代理根据工具类型和状态进行相应处理
-                                self.delegate?.toolBar(self, didFinishAnimate: activeItem, optionType: optionType)
-                                
-                                // 最后清除 activeItem
-                                self.activeItem = nil
-                            }
+                            finishExpand()
                         }
                     })
-            }
-            }) { _ in
-                // 这里不需要做任何事情，因为我们在每个 cell 的动画完成后处理
             }
         }
     }
@@ -340,11 +319,8 @@ class SCCameraToolBar: UIView {
         // 获取选项列表
         let options = item.options
         let selectedIndex = options.firstIndex(where: { option in
-            if let optionState = option.state as? SCToolState,
-               let itemState = item.state {
-                return String(describing: optionState) == String(describing: itemState)
-            }
-            return false
+            guard let itemState = item.state else { return false }
+            return String(describing: option.state) == String(describing: itemState)
         }) ?? 0
         let itemTitle = item.title
         
@@ -368,6 +344,14 @@ class SCCameraToolBar: UIView {
     }
     
     // MARK: - Item Management
+    /// 收起当前选项浮层（浮层挂在工具栏的父视图上，需由外部一并管理可见性）
+    public func dismissOptionsView() {
+        guard let optionsView = optionsView else { return }
+        optionsView.hide()
+        optionsView.removeFromSuperview()
+        self.optionsView = nil
+    }
+    
     public func getItem(for type: SCToolType) -> SCToolItem? {
         return items.first(where: { $0.type == type })
     }
@@ -392,8 +376,8 @@ class SCCameraToolBar: UIView {
                     cell.isHidden = false
                     cell.alpha = 1
                 }
-            } else {
-                // 正常更新 cell
+            } else if !isCollapsed {
+                // 正常更新 cell（折叠态下跳过，避免非激活 cell 重新出现）
                 collectionView.reloadItems(at: [IndexPath(item: index, section: 0)])
             }
             
@@ -412,10 +396,15 @@ extension SCCameraToolBar: UICollectionViewDataSource {
     }
     
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: SCCameraToolCell.reuseIdentifier, for: indexPath) as! SCCameraToolCell
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: SCCameraToolCell.reuseIdentifier, for: indexPath)
+        guard let toolCell = cell as? SCCameraToolCell, indexPath.item < items.count else { return cell }
         let item = items[indexPath.item]
-        cell.configure(with: item)
-        return cell
+        toolCell.configure(with: item)
+        // 折叠态下仅激活项可见，避免复用/滚动带出幽灵 cell
+        let hidden = isCollapsed && item.type != activeItem?.type
+        toolCell.isHidden = hidden
+        toolCell.alpha = hidden ? 0 : 1
+        return toolCell
     }
 }
 
@@ -451,7 +440,7 @@ extension SCCameraToolBar: UICollectionViewDelegate {
             if let cell = collectionView.cellForItem(at: indexPath) as? SCCameraToolCell {
                 cell.animateStateChange()
             }
-            let optionType: SCCameraToolOptionsViewType = (item.type == .exposure || item.type == .iso) ? .scale : .normal
+            let optionType = SCCameraToolOptionsViewType.type(for: item.type)
             delegate?.toolBar(self, didToggleState: item, optionType: optionType)
             return
         }
@@ -459,12 +448,12 @@ extension SCCameraToolBar: UICollectionViewDelegate {
         // 如果工具支持展开，收起工具栏并通知代理
         if item.type.supportsExpansion {
             collapseToolBar(except: item)
-            let optionType: SCCameraToolOptionsViewType = (item.type == .exposure || item.type == .iso) ? .scale : .normal
+            let optionType = SCCameraToolOptionsViewType.type(for: item.type)
             delegate?.toolBar(self, didExpand: item, optionType: optionType)
         }
         
         // 通知代理工具被选中
-        let optionType: SCCameraToolOptionsViewType = (item.type == .exposure || item.type == .iso) ? .scale : .normal
+        let optionType = SCCameraToolOptionsViewType.type(for: item.type)
         delegate?.toolBar(self, didSelect: item, optionType: optionType)
     }
 }
@@ -511,13 +500,13 @@ protocol SCToolItemDelegate: AnyObject {
 
 extension SCCameraToolBar: SCToolItemDelegate {
     func toolItem(_ item: SCToolItem, didChangeState state: Any) {
-        let optionType: SCCameraToolOptionsViewType = (item.type == .exposure || item.type == .iso) ? .scale : .normal
+        let optionType = SCCameraToolOptionsViewType.type(for: item.type)
         delegate?.toolBar(self, didToggleState: item, optionType: optionType)
         updateItem(item)
     }
     
     func toolItem(_ item: SCToolItem, didTapWithState state: Any) {
-        let optionType: SCCameraToolOptionsViewType = (item.type == .exposure || item.type == .iso) ? .scale : .normal
+        let optionType = SCCameraToolOptionsViewType.type(for: item.type)
         
         if item.isSelected {
             // 如果已经选中，则收起选项视图

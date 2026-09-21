@@ -209,6 +209,10 @@ class SCCameraVC: UIViewController {
     private var horizontalIndicator = SCHorizontalIndicatorView()
     private var isHorizontalIndicatorVisible = false
     private var lastScale: CGFloat = 1.0
+    /// 变焦指示器的延时隐藏任务，捏合过程中需要取消重排
+    private var zoomIndicatorHideWorkItem: DispatchWorkItem?
+    /// 捏合过程中未经钳制的目标倍率，用于手势结束后决定是否换镜头
+    private var pendingPinchZoom: CGFloat = 1.0
     private var pendingTimerState: SCTimerState?
     
     // 新增属性来存储可用镜头选项
@@ -354,9 +358,17 @@ class SCCameraVC: UIViewController {
         let button = UIButton(type: .system)
         button.setImage(UIImage(systemName: "grid"), for: .normal)
         button.tintColor = .white
-        button.addTarget(self, action: #selector(toggleGrid), for: .touchUpInside)
+        button.addTarget(self, action: #selector(toggleCompositionGuide), for: .touchUpInside)
+        let longPress = UILongPressGestureRecognizer(target: self,
+                                                     action: #selector(handleGridButtonLongPress(_:)))
+        longPress.minimumPressDuration = 0.35
+        button.addGestureRecognizer(longPress)
         return button
     }()
+    
+    /// 构图快捷选择面板及其点击关闭层（长按网格按钮弹出）
+    internal var compositionPicker: SCCompositionPickerView?
+    internal var compositionPickerDismissLayer: UIControl?
     
     // MARK: - Lifecycle
     override func viewDidLoad() {
@@ -496,34 +508,96 @@ class SCCameraVC: UIViewController {
     }
 
     @objc private func handlePinch(recognizer: UIPinchGestureRecognizer) {
-        guard let device = photoSession.videoInput?.device else { return }
-        
         switch recognizer.state {
         case .began:
-            lastScale = previewView.currentZoomFactor
+            lastScale = photoSession.displayZoom
+            showZoomIndicator()
         case .changed:
-            let scale = recognizer.scale
-            let newZoomFactor = min(previewView.maxZoomFactor, max(1.0, lastScale * scale))
-
-            do {
-                try device.lockForConfiguration()
-                device.videoZoomFactor = newZoomFactor
-                device.unlockForConfiguration()
-                
-                previewView.currentZoomFactor = newZoomFactor
-                DispatchQueue.main.async {
-                    self.zoomLabel.text = String(format: "%.1fx", self.previewView.currentZoomFactor)
-                }
-                
-                photoSession.delegate?.didChangeValue(session: photoSession, value: previewView.currentZoomFactor, key: "zoom")
-            } catch {
-                print("Error setting zoom: \(error.localizedDescription)")
-            }
+            // 捏合要跟手，不做平滑过渡
+            pendingPinchZoom = lastScale * CGFloat(recognizer.scale)
+            let zoom = photoSession.setDisplayZoom(pendingPinchZoom)
+            updateZoomUI(zoom)
+            photoSession.delegate?.didChangeValue(session: photoSession, value: zoom, key: "zoom")
+        case .ended, .cancelled, .failed:
+            // 手动快门下当前镜头范围有限，若捏到了范围外，
+            // 等手势结束再换镜头——换镜头会重建输入，手势中途做会明显闪烁
+            resolveLensAfterPinchIfNeeded()
+            scheduleZoomIndicatorHide()
         default:
             break
         }
     }
-
+    
+    /// 切到某个标准档位。手动快门下需要换成对应的物理镜头，
+    /// 自动档下由虚拟设备平滑过渡即可
+    internal func applyZoomStop(_ stop: CGFloat) {
+        print("  [LensUI] 档位点击 \(stop)x 手动快门=\(photoSession.isManualExposureActive)")
+        showZoomIndicator()
+        // 是平滑变焦还是换物理镜头，由会话按当前镜头形态决定
+        photoSession.selectZoomStop(stop) { [weak self] applied in
+            guard let self = self else { return }
+            self.updateZoomUI(applied)
+            self.scheduleZoomIndicatorHide()
+        }
+    }
+    
+    /// 倍率变化后同步指示器与镜头档位高亮
+    private func updateZoomUI(_ zoom: CGFloat) {
+        previewView.currentZoomFactor = zoom
+        zoomLabel.text = SCCameraVC.formatZoom(zoom)
+        lensSelectorView.selectLens(named: nearestZoomStopName(for: zoom))
+    }
+    
+    /// 找到与当前倍率最接近的标准档位，用于高亮按钮
+    private func nearestZoomStopName(for zoom: CGFloat) -> String? {
+        guard let stop = photoSession.displayZoomStops.min(by: { abs($0 - zoom) < abs($1 - zoom) }) else {
+            return nil
+        }
+        return SCCameraVC.formatZoom(stop)
+    }
+    
+    /// 0.5 -> "0.5x"，1.0 -> "1x"，1.73 -> "1.7x"
+    static func formatZoom(_ zoom: CGFloat) -> String {
+        let rounded = (zoom * 10).rounded() / 10
+        return rounded == rounded.rounded()
+            ? String(format: "%.0fx", rounded)
+            : String(format: "%.1fx", rounded)
+    }
+    
+    /// 手动快门下捏合越界时，手势结束后切到更合适的物理镜头
+    private func resolveLensAfterPinchIfNeeded() {
+        // 虚拟设备自己会按焦段切镜头，只有落在物理镜头上时才需要我们接管
+        guard photoSession.activeLens?.isVirtual == false else { return }
+        let stops = photoSession.displayZoomStops
+        let desired = min(max(pendingPinchZoom, stops.first ?? 1.0), photoSession.maxDisplayZoom)
+        guard abs(desired - photoSession.displayZoom) > 0.05 else { return }
+        photoSession.selectZoomStop(desired) { [weak self] applied in
+            self?.updateZoomUI(applied)
+        }
+    }
+    
+    private func showZoomIndicator() {
+        zoomIndicatorHideWorkItem?.cancel()
+        zoomIndicatorHideWorkItem = nil
+        guard zoomIndicatorView.isHidden || zoomIndicatorView.alpha < 1 else { return }
+        zoomIndicatorView.isHidden = false
+        UIView.animate(withDuration: 0.15) { self.zoomIndicatorView.alpha = 1 }
+    }
+    
+    private func scheduleZoomIndicatorHide() {
+        zoomIndicatorHideWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            UIView.animate(withDuration: 0.25, animations: {
+                self.zoomIndicatorView.alpha = 0
+            }, completion: { _ in
+                self.zoomIndicatorView.isHidden = true
+            })
+        }
+        zoomIndicatorHideWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+    }
+    
     @objc private func toggleHorizontalIndicator() {
         isHorizontalIndicatorVisible.toggle()
         horizontalIndicator.isHidden = !isHorizontalIndicatorVisible
@@ -622,14 +696,15 @@ class SCCameraVC: UIViewController {
         }
         previewView.session = photoSession
         
-        // 2. 设置预览比例和分辨率
-        let ratioState = SCRatioState(rawValue: SCCameraSettingsManager.shared.ratioMode) ?? .ratio4_3
-        updateAspectRatio(ratioState)
-        
-        // 3. 添加 UI 控件（按优先级分层）
+        // 2. 添加 UI 控件（按优先级分层）
         setupCoreUI()        // 核心UI - 立即显示
         setupAuxiliaryUI()   // 辅助UI - 延迟显示
         setupAdvancedUI()    // 高级UI - 按需显示
+        
+        // 3. 设置预览比例和分辨率
+        //    必须在控件入层级之后：16:9 下镜头选择器要约束到 toolBar
+        let ratioState = SCRatioState(rawValue: SCCameraSettingsManager.shared.ratioMode) ?? .ratio4_3
+        updateAspectRatio(ratioState)
         
         // 4. 设置初始状态和启动优化
         configureInitialStates()
@@ -671,7 +746,7 @@ class SCCameraVC: UIViewController {
         // 设置辅助元素状态
         zoomIndicatorView.isHidden = true
         updateAutoSaveButtonState()
-        gridButton.tintColor = previewView.showGrid ? SCConstants.themeColor : .white
+        restoreCompositionGuide()
     }
     
     /// 设置高级UI元素（默认隐藏，按需显示）
@@ -791,6 +866,9 @@ class SCCameraVC: UIViewController {
     
     /// 隐藏所有非必要UI
     private func hideAllNonEssentialUI() {
+        // 选项浮层挂在 VC 的 view 上而非工具栏内，必须显式收起，
+        // 否则工具栏淡出后浮层仍留在屏幕上
+        toolBar.dismissOptionsView()
         UIView.animate(withDuration: 0.3) {
             self.switchCameraButton.alpha = 0
             self.livePhotoButton.alpha = 0
@@ -842,64 +920,38 @@ class SCCameraVC: UIViewController {
         return item
     }
     
-    internal func updatePreviewRatio(_ ratio: CGFloat) {
-        // 先移除预览视图的所有约束
-        previewView.snp.removeConstraints()
+    /// 预览视图布局的唯一入口：比例状态由调用方给出，避免读取尚未初始化的工具栏
+    internal func updatePreviewRatio(_ ratioState: SCRatioState) {
+        let screenWidth = UIScreen.main.bounds.width
+        let screenHeight = UIScreen.main.bounds.height
+        let safeAreaTop = view.safeAreaInsets.top
+        let toolBarHeight: CGFloat = 80
+        let bottomSpace: CGFloat = 100  // 拍照按钮与底部安全区域的空间
+        let availableHeight = screenHeight - safeAreaTop - toolBarHeight - bottomSpace
+        // 高度按比例推导，但不得超出可用区域，否则会压到工具栏与快门按钮
+        let previewHeight = min(screenWidth * ratioState.aspectRatio, availableHeight)
         
-        // 重新设置预览视图约束
         previewView.snp.remakeConstraints { make in
-            make.width.equalTo(UIScreen.main.bounds.width)
+            make.width.equalTo(screenWidth)
             make.centerX.equalToSuperview()
+            make.height.equalTo(previewHeight)
             
-            // 根据比例调整位置
-            if ratio == 16.0 / 9.0 {
-                // 16:9 模式下垂直居中
+            switch ratioState {
+            case .ratio16_9:
                 make.centerY.equalToSuperview()
-                make.height.equalTo(previewView.snp.width).multipliedBy(ratio).priority(.high)
-            } else {
-                // 其他模式保持原来的布局
-                let screenHeight = UIScreen.main.bounds.height
-                let safeAreaTop = view.safeAreaInsets.top
-                let toolBarHeight: CGFloat = 80
-                let bottomSpace: CGFloat = 100
-                let availableHeight = screenHeight - safeAreaTop - toolBarHeight - bottomSpace
-                let previewHeight = UIScreen.main.bounds.width * ratio
-                let verticalOffset = (availableHeight - previewHeight) / 2 + safeAreaTop
-                
-                make.top.equalToSuperview().offset(verticalOffset)
-                make.height.equalTo(previewHeight).priority(.high)
+            default:
+                make.top.equalToSuperview().offset((availableHeight - previewHeight) / 2 + safeAreaTop)
             }
         }
-        
-        // 获取当前比例状态
-        let ratioState: SCRatioState = {
-            if let ratioItem = toolBar.getItem(for: .ratio),
-               let state = ratioItem.state as? SCRatioState {
-                return state
-            }
-            return .ratio4_3
-        }()
         
         // 更新相机会话的输出尺寸
         if let session = photoSession {
-            let screenWidth = UIScreen.main.bounds.width * UIScreen.main.scale
-            let screenHeight = screenWidth * ratio
-            session.resolution = CGSize(width: screenWidth, height: screenHeight)
-            print("  [Camera] 更新相机会话输出尺寸: \(screenWidth) x \(screenHeight)")
+            let outputWidth = screenWidth * UIScreen.main.scale
+            session.resolution = CGSize(width: outputWidth, height: outputWidth * ratioState.aspectRatio)
         }
         
-        // 更新镜头选择器位置
         updateLensSelectorPosition(for: ratioState)
         
-        // 更新网格视图
-        if previewView.showGrid {
-            previewView.showGrid = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                self.previewView.showGrid = true
-            }
-        }
-        
-        // 使用动画更新布局
         UIView.animate(withDuration: 0.3) {
             self.view.layoutIfNeeded()
         }
@@ -965,50 +1017,7 @@ class SCCameraVC: UIViewController {
             make.width.height.equalTo(44)
         }
         
-        // 4. 预览视图
-        let screenWidth = UIScreen.main.bounds.width
-        let screenHeight = UIScreen.main.bounds.height
-        let safeAreaTop = view.safeAreaInsets.top
-        let toolBarHeight: CGFloat = 80
-        let bottomSpace: CGFloat = 100  // 拍照按钮和底部安全区域的空间
-        let availableHeight = screenHeight - safeAreaTop - toolBarHeight - bottomSpace
-        
-        // 获取当前比例状态
-        let ratioState: SCRatioState = {
-            if let ratioItem = toolBar.getItem(for: .ratio),
-               let state = ratioItem.state as? SCRatioState {
-                return state
-            }
-            return .ratio4_3  // 默认 4:3
-        }()
-        
-        // 计算预览高度
-        let previewHeight: CGFloat = {
-            let heightByRatio = screenWidth * ratioState.aspectRatio
-            return min(heightByRatio, availableHeight)
-        }()
-
-        // 根据不同的比例状态设置不同的布局
-        switch ratioState {
-        case .ratio16_9:
-            // 16:9 模式下垂直居中
-            let verticalCenter = (screenHeight - previewHeight) / 2
-            previewView.snp.makeConstraints { make in
-                make.width.equalTo(screenWidth)
-                make.height.equalTo(previewHeight)
-                make.centerX.equalToSuperview()
-                make.centerY.equalToSuperview()
-            }
-        default:
-            // 其他模式保持原来的布局
-            let verticalOffset = (availableHeight - previewHeight) / 2 + safeAreaTop
-            previewView.snp.makeConstraints { make in
-                make.width.equalTo(screenWidth)
-                make.height.equalTo(previewHeight)
-                make.centerX.equalToSuperview()
-                make.top.equalToSuperview().offset(verticalOffset)
-            }
-        }
+        // 4. 预览视图的约束由 updatePreviewRatio 统一负责，此处不再重复设置
         
         // 5. 切换相机按钮
         switchCameraButton.snp.makeConstraints { make in
@@ -1064,68 +1073,35 @@ class SCCameraVC: UIViewController {
         livePhotoButton.addTarget(self, action: #selector(toggleLivePhoto), for: .touchUpInside)
     }
     
-    private func setupLensSelector() {
-        cameraManager.getAvailableLensOptions { [weak self] lensOptions in
-            guard let self = self else { return }
-            
-            // 更新 availableLensOptions 属性
-            self.availableLensOptions = lensOptions
-            
-            // 确保有可用的镜头选项
-            guard !self.availableLensOptions.isEmpty else {
-                return
-            }
-            
-            // 对镜头选项进行排序：超广角、广角、长焦
-            self.availableLensOptions.sort { (lens1, lens2) -> Bool in
-                let order: [AVCaptureDevice.DeviceType] = [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera]
-                guard let index1 = order.firstIndex(of: lens1.type),
-                      let index2 = order.firstIndex(of: lens2.type) else {
-                    return false
-                }
-                return index1 < index2
-            }
-            
-            // 设置默认选中的镜头为 1.0x
-            let defaultLens = self.availableLensOptions.first(where: { $0.name == "1x" })
-            
-            // 更新 lensSelectorView 的显示内容并设置默认选中
-            self.lensSelectorView.updateLensOptions(self.availableLensOptions, currentLens: defaultLens)
-            
-            // 更新布局
-            self.view.addSubview(self.lensSelectorView)
-            
-            // 获取当前比例状态
-            let ratioState: SCRatioState = {
-                if let ratioItem = self.toolBar.getItem(for: .ratio),
-                   let state = ratioItem.state as? SCRatioState {
-                    return state
-                }
-                return .ratio4_3
-            }()
-            
-            // 根据不同的预览模式设置不同的布局
-            self.lensSelectorView.snp.makeConstraints { make in
-                make.centerX.equalToSuperview()
-                make.height.equalTo(50)
-                make.width.equalTo(200)
-                
-                switch ratioState {
-                case .ratio16_9:
-                    // 16:9模式下，距离工具栏顶部-20pt
-                    make.bottom.equalTo(self.toolBar.snp.top).offset(-20)
-                default:
-                    // 1:1和4:3模式下，距离预览视图底部-20pt
-                    make.bottom.equalTo(self.previewView.snp.bottom).offset(-20)
-                }
-            }
-            
-            // 设置镜头选择回调
-            self.lensSelectorView.onLensSelected = { [weak self] lensName in
-                guard let self = self else { return }
-                guard let lens = self.availableLensOptions.first(where: { $0.name == lensName }) else { return }
-                self.handleLensSelection(lens)
-            }
+    internal func setupLensSelector() {
+        // 档位来自当前捕获设备的真实能力：有超广角才有 0.5x，有长焦才有 3x
+        let stops = photoSession.displayZoomStops
+        availableLensOptions = stops.map {
+            SCLensModel(name: SCCameraVC.formatZoom($0), type: .builtInWideAngleCamera, lastZoomFactor: $0)
+        }
+        
+        print("  [LensUI] 档位=\(stops) 选项=\(availableLensOptions.map { $0.name })")
+        // 只有一个档位时按钮没有意义，直接隐藏
+        guard availableLensOptions.count > 1 else {
+            lensSelectorView.isHidden = true
+            return
+        }
+        lensSelectorView.isHidden = false
+        // 档位是设备就绪后才确定的，此时辅助 UI 的显示动画早已跑完，
+        // alpha 仍停在 0 会让 hit-testing 直接跳过整个视图——按钮既看不见也点不到
+        if currentUIState != .startup {
+            lensSelectorView.alpha = 1
+        }
+        
+        let currentName = SCCameraVC.formatZoom(photoSession.displayZoom)
+        lensSelectorView.updateLensOptions(availableLensOptions,
+                                           currentLens: availableLensOptions.first { $0.name == currentName })
+        
+        // 点击档位：平滑过渡到标准倍率，由系统自动切到对应物理镜头
+        lensSelectorView.onLensSelected = { [weak self] lensName in
+            guard let self = self,
+                  let target = self.availableLensOptions.first(where: { $0.name == lensName })?.lastZoomFactor else { return }
+            self.applyZoomStop(target)
         }
     }
     
@@ -1273,7 +1249,6 @@ class SCCameraVC: UIViewController {
     
     @objc private func toggleLivePhoto() {
         // 实现实况照片功能
-        let item = SCToolItem(type: .livePhoto)
         let view = MessageView.viewFromNib(layout: .statusLine)
         view.configureTheme(.info)
         view.configureContent(title: "提示", body: "Live Photo 功能待开发")
@@ -1304,7 +1279,7 @@ class SCCameraVC: UIViewController {
         let photoInfo = SCPhotoInfo(image: image)
         // 推断拍摄格式：依据自动保存模式与会话缓存到相册的数据
         if SCCameraSettingsManager.shared.autoSaveMode == 2 {
-            if let session = photoSession {
+            if photoSession != nil {
                 // 简化：若 DNG 模式，则显示 DNG+JPEG；若后续需要更精确，可在会话写入成功回调中下发真实结果
                 photoInfo.captureFormat = "DNG+JPEG"
             } else {
@@ -1456,6 +1431,23 @@ class SCCameraVC: UIViewController {
     }
     
     // 添加闪光灯状态设置方法
+    /// 把持久化的快门速度真正应用到设备。
+    /// 此前只恢复了工具项的显示，设备始终停留在自动曝光——UI 与实际不符
+    internal func applySavedShutterSpeed() {
+        let saved = SCCameraSettingsManager.shared.shutterSpeedValue
+        guard saved > 0 else { return }   // 自动档无需下发
+        
+        let state = SCShutterSpeedState.state(forStoredValue: saved)
+        photoSession.setShutterSpeed(state.value) { [weak self] success, applied in
+            guard let self = self, let item = self.toolBar.getItem(for: .shutterSpeed) else { return }
+            // 当前镜头不支持时只把界面显示为自动，不清空持久化，
+            // 否则切一次前置摄像头就会永久抹掉用户为后置设的档位
+            let effective = success ? SCShutterSpeedState.state(forStoredValue: applied) : .auto
+            item.setState(effective)
+            self.toolBar.updateItem(item)
+        }
+    }
+    
     private func setupFlashState() {
         // 检查闪光灯是否可用
         guard photoSession.isFlashAvailable else {
@@ -1766,21 +1758,8 @@ class SCCameraVC: UIViewController {
         }
     }
     
-    @objc private func toggleGrid() {
-        previewView.showGrid.toggle()
         
-        // 更新按钮颜色
-        gridButton.tintColor = previewView.showGrid ? SCConstants.themeColor : .white
-        
-        // 触觉反馈
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred()
-        
-        // 显示提示
-        SwiftMessages.showSuccessMessage(previewView.showGrid ? "网格已开启" : "网格已关闭")
-    }
-    
-    @objc internal func hideZoomIndicator() {
+            @objc internal func hideZoomIndicator() {
         UIView.animate(withDuration: 0.3) {
             self.zoomIndicatorView.alpha = 0
         } completion: { _ in
@@ -1907,7 +1886,7 @@ class SCCameraVC: UIViewController {
     
     func updateAspectRatio(_ state: SCRatioState) {
         // 更新UI约束
-        updatePreviewRatio(state.aspectRatio)
+        updatePreviewRatio(state)
 
         // 获取当前屏幕宽度和新的比例
         let screenWidth = UIScreen.main.bounds.width * UIScreen.main.scale

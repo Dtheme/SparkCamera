@@ -34,7 +34,7 @@ class SCLoadingView: UIView {
         backgroundColor = .clear
         
         // 计算文字宽度
-        let font = CTFontCreateWithName("ProFontForPowerline" as CFString, 16, nil) ?? CTFontCreateWithName("HelveticaNeue" as CFString, 16, nil)
+        let font = CTFontCreateWithName("ProFontForPowerline" as CFString, 16, nil)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .kern: 0.5
@@ -77,7 +77,7 @@ class SCLoadingView: UIView {
         let font = CTFontCreateWithName("ProFontForPowerline" as CFString, 16, nil)
         
         // 如果PingFang字体不可用，回退到系统字体
-        let fallbackFont = font ?? CTFontCreateWithName("HelveticaNeue" as CFString, 16, nil)
+        let fallbackFont = font
         
         // 创建属性字符串
         let attrString = NSAttributedString(
@@ -89,7 +89,7 @@ class SCLoadingView: UIView {
         )
         
         let line = CTLineCreateWithAttributedString(attrString)
-        let bounds = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
+        let _ = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
         
         let textPath = CGMutablePath()
         let runs = CTLineGetGlyphRuns(line) as! [CTRun]
@@ -101,7 +101,7 @@ class SCLoadingView: UIView {
         // 重新计算垂直位置
         let fontAscent = CTFontGetAscent(fallbackFont)
         let fontDescent = CTFontGetDescent(fallbackFont)
-        let fontHeight = fontAscent + fontDescent
+        let _ = fontAscent + fontDescent
         let yOffset = containerBounds.height / 2 + fontAscent / 2
         
         for run in runs {

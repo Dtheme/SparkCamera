@@ -26,12 +26,20 @@ public extension UIDeviceOrientation {
 
 private extension SCSession.DeviceType {
     
-    var captureDeviceType: AVCaptureDevice.DeviceType {
+    /// 按优先级排列的候选设备类型。
+    /// 后置优先使用虚拟多摄设备：系统会随 videoZoomFactor 自动切换物理镜头，
+    /// 这是实现 0.5x~3x 连续变焦的前提；取不到时逐级回退到单摄。
+    var captureDeviceTypes: [AVCaptureDevice.DeviceType] {
         switch self {
-        case .frontCamera, .backCamera:
-            return .builtInWideAngleCamera
+        case .backCamera:
+            return [.builtInTripleCamera,
+                    .builtInDualWideCamera,
+                    .builtInDualCamera,
+                    .builtInWideAngleCamera]
+        case .frontCamera:
+            return [.builtInWideAngleCamera, .builtInTrueDepthCamera]
         case .microphone:
-            return .builtInMicrophone
+            return [.builtInMicrophone]
         }
     }
     
@@ -67,7 +75,7 @@ extension SCSession.CameraPosition {
     }
 }
 
-@objc public protocol SCSessionDelegate: class {
+@objc public protocol SCSessionDelegate: AnyObject {
     @objc func didChangeValue(session: SCSession, value: Any, key: String)
 }
 
@@ -87,6 +95,13 @@ extension SCSession.CameraPosition {
     
     @objc public let session: AVCaptureSession
     
+    /// AVCaptureSession 的所有配置与启停必须在此串行队列上执行：
+    /// 配置调用会阻塞调用线程，且与 start/stopRunning 并发执行属未定义行为
+    internal let sessionQueue = DispatchQueue(label: "com.sparkcamera.session", qos: .userInitiated)
+    
+    /// 中断前是否处于运行状态，用于中断结束后恢复
+    private var shouldResumeAfterInterruption = false
+    
     @objc public var previewLayer: AVCaptureVideoPreviewLayer?
     @objc public weak var overlayView: UIView?
     
@@ -104,7 +119,10 @@ extension SCSession.CameraPosition {
     @objc override init() {
         self.session = AVCaptureSession()
         super.init()
-        setupCamera()
+        registerSessionObservers()
+        sessionQueue.async { [weak self] in
+            self?.setupCamera()
+        }
         
         // 初始化时设置 currentLens
         if let defaultLens = getAvailableLensOptions().first(where: { $0.name == "1x" }) {
@@ -114,21 +132,65 @@ extension SCSession.CameraPosition {
     }
     
     @objc deinit {
-//        DispatchQueue.main.async {  
-            self.session.stopRunning()
-//        }
+        NotificationCenter.default.removeObserver(self)
+        // 只捕获局部量，避免在 deinit 中捕获 self；stopRunning 是阻塞调用，不能同步执行
+        let session = self.session
+        sessionQueue.async {
+            if session.isRunning {
+                session.stopRunning()
+            }
+        }
     }
     
     @objc public func start() {
-        DispatchQueue.global(qos: .userInitiated).async {
+        sessionQueue.async { [weak self] in
+            guard let self = self, !self.session.isRunning else { return }
             self.session.startRunning()
         }
     }
     
     @objc public func stop() {
-        DispatchQueue.main.async {
+        sessionQueue.async { [weak self] in
+            guard let self = self, self.session.isRunning else { return }
             self.session.stopRunning()
         }
+    }
+    
+    // MARK: - 会话中断与错误恢复
+    
+    private func registerSessionObservers() {
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(sessionRuntimeError(_:)),
+                           name: .AVCaptureSessionRuntimeError, object: session)
+        center.addObserver(self, selector: #selector(sessionWasInterrupted(_:)),
+                           name: .AVCaptureSessionWasInterrupted, object: session)
+        center.addObserver(self, selector: #selector(sessionInterruptionEnded(_:)),
+                           name: .AVCaptureSessionInterruptionEnded, object: session)
+    }
+    
+    @objc private func sessionRuntimeError(_ notification: Notification) {
+        guard let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError else { return }
+        print("⚠️ [Session] 运行时错误: \(error.localizedDescription)")
+        // 媒体服务重置后会话可自行恢复，其余错误交由上层处理
+        guard error.code == .mediaServicesWereReset else { return }
+        sessionQueue.async { [weak self] in
+            guard let self = self, !self.session.isRunning else { return }
+            self.session.startRunning()
+        }
+    }
+    
+    @objc private func sessionWasInterrupted(_ notification: Notification) {
+        shouldResumeAfterInterruption = session.isRunning
+        if let value = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int,
+           let reason = AVCaptureSession.InterruptionReason(rawValue: value) {
+            print("⚠️ [Session] 会话被中断，原因: \(reason.rawValue)")
+        }
+    }
+    
+    @objc private func sessionInterruptionEnded(_ notification: Notification) {
+        guard shouldResumeAfterInterruption else { return }
+        shouldResumeAfterInterruption = false
+        start()
     }
     
     @objc public func focus(at point: CGPoint) {
@@ -160,22 +222,22 @@ extension SCSession.CameraPosition {
             device.unlockForConfiguration()
             print("Device unlocked after configuration.")
         } catch {
+            // lockForConfiguration 抛出时设备并未加锁，此处不能再解锁
             print("Error setting focus: \(error.localizedDescription)")
-            device.unlockForConfiguration() // 确保设备解锁
         }
     }
     
     @objc public static func captureDeviceInput(type: DeviceType) throws -> AVCaptureDeviceInput {
-        let captureDevices = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [type.captureDeviceType],
-            mediaType: type.captureMediaType,
-            position: type.capturePosition)
-        
-        guard let captureDevice = captureDevices.devices.first else {
-            throw SCError.captureDeviceNotFound
+        for deviceType in type.captureDeviceTypes {
+            let discoverySession = AVCaptureDevice.DiscoverySession(
+                deviceTypes: [deviceType],
+                mediaType: type.captureMediaType,
+                position: type.capturePosition)
+            if let device = discoverySession.devices.first {
+                return try AVCaptureDeviceInput(device: device)
+            }
         }
-        
-        return try AVCaptureDeviceInput(device: captureDevice)
+        throw SCError.captureDeviceNotFound
     }
     
     @objc public static func deviceInputFormat(input: AVCaptureDeviceInput, width: Int, height: Int, frameRate: Int = 30) -> AVCaptureDevice.Format? {

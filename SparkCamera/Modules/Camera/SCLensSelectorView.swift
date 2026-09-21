@@ -113,6 +113,13 @@ class SCLensSelectorView: UIView {
         onLensSelected?(title)
     }
     
+    /// 供外部（捏合变焦）同步高亮，不触发选择回调
+    func selectLens(named name: String?) {
+        guard let name = name,
+              let button = buttons.first(where: { $0.title(for: .normal) == name }) else { return }
+        selectButton(button)
+    }
+    
     private func selectButton(_ button: UIButton) {
         buttons.forEach { $0.setTitleColor(.white, for: .normal) }
         button.setTitleColor(SCConstants.themeColor, for: .normal)

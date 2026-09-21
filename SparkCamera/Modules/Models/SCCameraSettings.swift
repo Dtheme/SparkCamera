@@ -46,6 +46,14 @@ class SCCameraSettings: Object {
     // 自动保存模式：0 关闭，1 JPEG，2 DNG
     @Persisted var autoSaveMode: Int = 0
     
+    // 构图辅助线：SCCompositionType.rawValue，0 关闭
+    @Persisted var compositionGuideMode: Int = 0
+    // 构图辅助线显隐（快捷开关）
+    @Persisted var isCompositionGuideVisible: Bool = true
+    
+    // 快门速度，0.0 为自动模式
+    @Persisted var shutterSpeedValue: Float = 0.0
+    
     // 上次更新时间
     @Persisted var lastUpdated: Date = Date()
     
@@ -64,6 +72,9 @@ class SCCameraSettings: Object {
         settings.isFocusLocked = false
         settings.isAutoSaveEnabled = false  // 默认关闭自动保存
         settings.autoSaveMode = 0
+        settings.compositionGuideMode = 0
+        settings.isCompositionGuideVisible = true
+        settings.shutterSpeedValue = 0.0
         settings.lastUpdated = Date()
         return settings
     }
@@ -72,8 +83,6 @@ class SCCameraSettings: Object {
     func updateTimestamp() {
         lastUpdated = Date()
     }
-    
-    @objc dynamic var shutterSpeedValue: Float = 0.0  // 添加快门速度属性，默认为0.0（自动模式）
     
     override static func primaryKey() -> String? {
         return "id"

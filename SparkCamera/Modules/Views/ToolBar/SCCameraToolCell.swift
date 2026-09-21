@@ -98,6 +98,15 @@ class SCCameraToolCell: UICollectionViewCell {
         isUserInteractionEnabled = item.isEnabled
     }
     
+    // MARK: - Reuse
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        // 折叠动画会直接修改 cell 可见性，复用前必须复位
+        isHidden = false
+        alpha = 1
+        transform = .identity
+    }
+    
     // MARK: - Animation
     func animateSelection() {
         UIView.animate(withDuration: 0.3,

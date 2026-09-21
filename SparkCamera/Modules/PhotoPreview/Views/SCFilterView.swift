@@ -98,7 +98,7 @@ class SCFilterView: UIView {
     
     /// 获取处理后的图片（异步）
     func getFilteredImage(completion: @escaping (UIImage?) -> Void) {
-        guard let picture = currentPicture,
+        guard currentPicture != nil,
               let image = originalImage else {
             print("[FilterView] 获取图片失败: currentPicture 或 originalImage 为空")
             completion(nil)

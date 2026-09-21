@@ -104,6 +104,7 @@ class SCCameraManager {
                 session.session.addInput(newInput)
                 session.videoInput = newInput
                 currentCameraPosition = device.position
+                print("  [CameraManager] ⚠️ 替换捕获设备为 \(device.localizedName) type=\(device.deviceType.rawValue)（会覆盖虚拟多摄）")
                 
                 // 更新 currentLens
                 session.currentLens = lens

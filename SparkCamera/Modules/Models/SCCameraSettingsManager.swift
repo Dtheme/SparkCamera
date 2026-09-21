@@ -23,27 +23,23 @@ class SCCameraSettingsManager {
     // 持有当前的 captureDevice
     private weak var currentDevice: AVCaptureDevice?
     
-    // 获取当前 App 版本作为数据库版本
-    private static var currentSchemaVersion: UInt64 {
-        if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-           let versionNumber = UInt64(version.replacingOccurrences(of: ".", with: "")) {
-            return versionNumber
-        }
-        return 1
-    }
+    /// Realm schema 版本：每次修改 SCCameraSettings 的结构时手动 +1。
+    /// 不可从 App 版本号派生——"0.1.0" 会解析成 10，小于 "0.0.100" 的 100，
+    /// 版本号一旦回退就会迁移失败并清空用户设置。
+    /// 101 起步是为了高于历史上由版本号派生出的最大值（0.0.100 → 100）。
+    private static let currentSchemaVersion: UInt64 = 101
     
     private init() {
         print("  [Settings] 开始初始化设置管理器")
         
         // 获取文档目录
-        guard let documentsURL = try? FileManager.default.url(for: .documentDirectory, 
-                                                            in: .userDomainMask, 
-                                                            appropriateFor: nil, 
-                                                            create: true) else {
-            fatalError("❌ [Settings] 无法获取文档目录")
-        }
-        
-        let realmURL = documentsURL.appendingPathComponent("SparkCamera.realm")
+        let documentsURL = try? FileManager.default.url(for: .documentDirectory,
+                                                       in: .userDomainMask,
+                                                       appropriateFor: nil,
+                                                       create: true)
+        // 取不到文档目录时退回 Realm 默认路径，不要因此让 App 崩溃
+        let realmURL = (documentsURL ?? Realm.Configuration.defaultConfiguration.fileURL!.deletingLastPathComponent())
+            .appendingPathComponent("SparkCamera.realm")
         print("  [Settings] Realm 文件路径: \(realmURL.path)")
         
         // 配置 Realm
@@ -88,10 +84,13 @@ class SCCameraSettingsManager {
             print("⚠️ [Settings] 错误代码: \(error.code)")
             print("⚠️ [Settings] 错误域: \(error.domain)")
             
-            // 尝试删除现有的 Realm 文件
+            // 备份而非删除：数据库打开失败的原因可能是文件占用或磁盘异常，
+            // 直接删除会让用户设置不可恢复
             do {
-                try FileManager.default.removeItem(at: realmURL)
-                print("  [Settings] 已删除旧的 Realm 文件")
+                let backupURL = realmURL.appendingPathExtension("backup")
+                try? FileManager.default.removeItem(at: backupURL)
+                try FileManager.default.moveItem(at: realmURL, to: backupURL)
+                print("  [Settings] 已将无法打开的 Realm 文件备份至: \(backupURL.lastPathComponent)")
                 
                 // 重新创建 Realm
                 realm = try Realm()
@@ -170,6 +169,28 @@ class SCCameraSettingsManager {
         }
     }
     
+    // 构图辅助线模式（SCCompositionType.rawValue，0 关闭）
+    var compositionGuideMode: Int {
+        get { return currentSettings?.compositionGuideMode ?? 0 }
+        set {
+            try? realm.write {
+                currentSettings?.compositionGuideMode = newValue
+                currentSettings?.updateTimestamp()
+            }
+        }
+    }
+    
+    // 构图辅助线显隐
+    var isCompositionGuideVisible: Bool {
+        get { return currentSettings?.isCompositionGuideVisible ?? true }
+        set {
+            try? realm.write {
+                currentSettings?.isCompositionGuideVisible = newValue
+                currentSettings?.updateTimestamp()
+            }
+        }
+    }
+    
     // Flash 模式
     var flashMode: Int {
         get { return currentSettings?.flashMode ?? 0 }
@@ -216,7 +237,7 @@ class SCCameraSettingsManager {
     
     // ISO 值
     var isoValue: Float {
-        get { return currentSettings?.isoValue ?? 100.0 }
+        get { return currentSettings?.isoValue ?? 0.0 }
         set {
             try? realm.write {
                 currentSettings?.isoValue = newValue
@@ -365,10 +386,6 @@ class SCCameraSettingsManager {
     
     // 获取所有相机设置
     public func getCameraSettings() -> CameraSettings {
-        // 如果是第一次使用（没有保存过状态），保存默认的自动模式
-        if flashMode == 0 {
-            flashMode = SCFlashState.auto.rawValue
-        }
         let savedFlashMode = flashMode
         let flashState = SCFlashState(rawValue: savedFlashMode) ?? .auto
         
@@ -376,42 +393,26 @@ class SCCameraSettingsManager {
         let savedExposureValue = exposureValue
         let exposureStates: [SCExposureState] = [.negative2, .negative1, .zero, .positive1, .positive2]
         let exposureState = exposureStates.first { $0.value == savedExposureValue } ?? .zero
-        if exposureValue == 0 {
-            exposureValue = SCExposureState.zero.value
-        }
         
         // 获取比例设置
         let savedRatioMode = ratioMode
         let ratioState = SCRatioState(rawValue: savedRatioMode) ?? .ratio4_3
-        if ratioMode == 0 {
-            ratioMode = SCRatioState.ratio4_3.rawValue
-        }
         
         // 获取定时器设置
         let savedTimerMode = timerMode
         let timerState = SCTimerState(rawValue: savedTimerMode) ?? .off
-        if timerMode == 0 {
-            timerMode = SCTimerState.off.rawValue
-        }
         
         // 获取白平衡设置
         let savedWhiteBalanceMode = whiteBalanceMode
         let whiteBalanceState = SCWhiteBalanceState(rawValue: savedWhiteBalanceMode) ?? .auto
-        if whiteBalanceMode == 0 {
-            whiteBalanceMode = SCWhiteBalanceState.auto.rawValue
-        }
         
         // 获取ISO设置
         let savedISOValue = isoValue
         let isoStates: [SCISOState] = [.auto, .iso100, .iso200, .iso400, .iso800]
         let isoState = isoStates.first { $0.value == savedISOValue } ?? .auto
-        if isoValue == 0 {
-            isoValue = SCISOState.auto.value
-        }
         
         // 获取其他设置
         let isAutoSaveEnabled = self.isAutoSaveEnabled
-        let autoSaveMode = self.autoSaveMode
         let isFocusLocked = self.isFocusLocked
         let focusMode = self.focusMode
         

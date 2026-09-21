@@ -62,29 +62,18 @@ import AVFoundation
         }
     }
     
-    @objc private(set) public var gridView: SCGridView? {
-        didSet {
-            oldValue?.removeFromSuperview()
-            
-            if let gridView = self.gridView {
-                self.addSubview(gridView)
-                gridView.frame = bounds
-            }
-        }
+    /// 构图辅助线覆盖层：在 setupView 中最先加入（previewLayer 始终以 insertSublayer(at: 0) 垫底，
+    /// 故本视图恒位于预览之上、对焦框/水平仪之下）
+    private let compositionGuideView = SCCompositionGuideView()
+    
+    /// 当前构图类型
+    public var compositionMode: SCCompositionType = .off {
+        didSet { compositionGuideView.mode = compositionMode }
     }
     
-    @objc public var showGrid: Bool = false {
-        didSet {
-            if self.showGrid == oldValue {
-                return
-            }
-            
-            if self.showGrid {
-                self.gridView = SCGridView(frame: bounds)
-            } else {
-                self.gridView = nil
-            }
-        }
+    /// 构图辅助线显隐（快捷开关）
+    public var isCompositionGuideVisible: Bool = true {
+        didSet { compositionGuideView.isGuideVisible = isCompositionGuideVisible }
     }
     
     @objc public var autorotate: Bool = false {
@@ -109,6 +98,7 @@ import AVFoundation
     }
     
     private func setupView() {
+        self.addSubview(compositionGuideView)
         self.addSubview(focusBox)
         self.bringSubviewToFront(focusBox)
     }
@@ -132,9 +122,9 @@ import AVFoundation
             #endif
         }
         
-        // 更新 gridView
-        if let gridView = gridView, gridView.frame != currentBounds {
-            gridView.frame = currentBounds
+        // 更新构图辅助线覆盖层
+        if compositionGuideView.frame != currentBounds {
+            compositionGuideView.frame = currentBounds
         }
         
         // 确保 focusBox 始终在最上层
