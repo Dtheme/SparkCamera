@@ -228,13 +228,17 @@ extension SCSession.CameraPosition {
     }
     
     @objc public static func captureDeviceInput(type: DeviceType) throws -> AVCaptureDeviceInput {
+        try AVCaptureDeviceInput(device: captureDevice(type: type))
+    }
+
+    static func captureDevice(type: DeviceType) throws -> AVCaptureDevice {
         for deviceType in type.captureDeviceTypes {
             let discoverySession = AVCaptureDevice.DiscoverySession(
                 deviceTypes: [deviceType],
                 mediaType: type.captureMediaType,
                 position: type.capturePosition)
             if let device = discoverySession.devices.first {
-                return try AVCaptureDeviceInput(device: device)
+                return device
             }
         }
         throw SCError.captureDeviceNotFound

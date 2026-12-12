@@ -1,165 +1,86 @@
-//
-//  SCPreviewView.swift
-//  SparkCamera
-//
-//  Created by dzw on 2024/12/19.
-//
-
 import UIKit
 import AVFoundation
 
-@objc public class SCPreviewView: UIView {
-    
-    private var lastScale: CGFloat = 1.0
-    public var currentZoomFactor: CGFloat = 1.0
-    public var maxZoomFactor: CGFloat = 15.0
-    
-    private let sessionQueue = DispatchQueue(label: "com.sparkcamera.session")
-    
-    @objc public var previewLayer: AVCaptureVideoPreviewLayer? {
-        didSet {
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                oldValue?.removeFromSuperlayer()
-                
-                if let previewLayer = self.previewLayer {
-                    previewLayer.videoGravity = .resizeAspectFill
-                    self.layer.insertSublayer(previewLayer, at: 0)
-                    previewLayer.frame = self.bounds
-                }
-            }
+public enum SCFocusMode: Int { case auto, continuous, locked, manual }
+
+final class SCPreviewView: UIView {
+    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+    var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    let sample = UIImageView()
+    let guide = SCCompositionGuideView()
+    let level = SCHorizontalIndicatorView()
+    let focus = SCFocusBoxView(frame: CGRect(x: 0, y: 0, width: 70, height: 70))
+    private var hideFocus: DispatchWorkItem?
+    private let curtain = UIView()
+    private var rotationObservation: NSKeyValueObservation?
+    private var captureRotation: (() -> CGFloat)?
+    var captureAngle: CGFloat? { captureRotation?() }
+    var onRotation: (() -> Void)?
+
+    /// Keep the preview aligned with its layer and the captured file aligned with gravity.
+    /// These angles can differ when the UI is rotation-locked or the display changes.
+    func trackRotation(of device: AVCaptureDevice?) {
+        rotationObservation = nil
+        captureRotation = nil
+        guard #available(iOS 17, *), let device else { return }
+        let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
+        captureRotation = { rotation.videoRotationAngleForHorizonLevelCapture }
+        rotationObservation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview,
+                                               options: [.initial, .new]) { [weak self] rotation, _ in
+            let angle = rotation.videoRotationAngleForHorizonLevelPreview
+            guard let connection = self?.previewLayer.connection,
+                  connection.isVideoRotationAngleSupported(angle) else { return }
+            connection.videoRotationAngle = angle
+            self?.onRotation?()
         }
     }
-    
-    @objc public var session: SCSession? {
-        didSet {
-            sessionQueue.async { [weak self] in
-                guard let self = self else { return }
-                oldValue?.stop()
-                
-                if let session = session {
-                    DispatchQueue.main.async {
-                        if self.previewLayer == nil {
-                            let newLayer = AVCaptureVideoPreviewLayer()
-                            newLayer.session = session.session
-                            self.previewLayer = newLayer
-                        } else {
-                            self.previewLayer?.session = session.session
-                        }
-                        
-                        session.previewLayer = self.previewLayer
-                        session.overlayView = self
-                    }
-                    
-                    self.updateMaxZoomFactor(for: session.currentLens?.name)
-                    
-                    // 确保在主线程启动会话
-                    DispatchQueue.main.async {
-                        session.start()
-                    }
-                }
-            }
-        }
+
+    func updateOrientation(_ orientation: AVCaptureVideoOrientation) {
+        guard rotationObservation == nil, let connection = previewLayer.connection,
+              connection.isVideoOrientationSupported, connection.videoOrientation != orientation else { return }
+        connection.videoOrientation = orientation
     }
-    
-    /// 构图辅助线覆盖层：在 setupView 中最先加入（previewLayer 始终以 insertSublayer(at: 0) 垫底，
-    /// 故本视图恒位于预览之上、对焦框/水平仪之下）
-    private let compositionGuideView = SCCompositionGuideView()
-    
-    /// 当前构图类型
-    public var compositionMode: SCCompositionType = .off {
-        didSet { compositionGuideView.mode = compositionMode }
-    }
-    
-    /// 构图辅助线显隐（快捷开关）
-    public var isCompositionGuideVisible: Bool = true {
-        didSet { compositionGuideView.isGuideVisible = isCompositionGuideVisible }
-    }
-    
-    @objc public var autorotate: Bool = false {
-        didSet {
-            if !self.autorotate {
-                self.previewLayer?.connection?.videoOrientation = .portrait
-            }
-        }
-    }
-    
-    internal let focusBox = SCFocusBoxView()
-    
-    // MARK: - Initialization
-    @objc public override init(frame: CGRect) {
+
+    override init(frame: CGRect) {
         super.init(frame: frame)
-        setupView()
+        clipsToBounds = true
+        layer.cornerRadius = 14
+        layer.cornerCurve = .continuous
+        backgroundColor = SCConstants.panel
+        previewLayer.videoGravity = .resizeAspectFill
+        sample.contentMode = .scaleAspectFill
+        sample.clipsToBounds = true
+        curtain.backgroundColor = .black
+        curtain.alpha = 0
+        level.isHidden = true
+        [sample, guide, level, focus, curtain].forEach {
+            $0.isUserInteractionEnabled = false
+            addSubview($0)
+        }
     }
-    
-    @objc public required init?(coder aDecoder: NSCoder) {
-        super.init(coder: aDecoder)
-        setupView()
-    }
-    
-    private func setupView() {
-        self.addSubview(compositionGuideView)
-        self.addSubview(focusBox)
-        self.bringSubviewToFront(focusBox)
-    }
-    
-    // MARK: - Layout
-    @objc public override func layoutSubviews() {
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
         super.layoutSubviews()
-        
-        let currentBounds = bounds
-        
-        // 更新 previewLayer
-        if previewLayer?.frame != currentBounds {
-            previewLayer?.frame = currentBounds
-            
-            // 只在调试模式下打印一次布局信息
-            #if DEBUG
-            if ProcessInfo.processInfo.environment["LAYOUT_DEBUG"] != nil {
-                print("Preview layer setup completed: \(String(describing: currentBounds))")
-                print("Preview view setup completed: \(frame)")
-            }
-            #endif
-        }
-        
-        // 更新构图辅助线覆盖层
-        if compositionGuideView.frame != currentBounds {
-            compositionGuideView.frame = currentBounds
-        }
-        
-        // 确保 focusBox 始终在最上层
-        bringSubviewToFront(focusBox)
+        sample.frame = bounds
+        guide.frame = bounds
+        curtain.frame = bounds
+        level.bounds = CGRect(x: 0, y: 0, width: min(220, bounds.width * 0.6), height: 5)
+        level.center = CGPoint(x: bounds.midX, y: bounds.midY)
     }
-    
-    // MARK: - Private Methods
-    private func updateMaxZoomFactor(for lensName: String?) {
-        guard let lensName = lensName else { return }
-        
-        switch lensName {
-        case "0.5x":
-            self.maxZoomFactor = 2.0
-        case "1x":
-            self.maxZoomFactor = 2.96
-        case "3x":
-            self.maxZoomFactor = 15.0
-        default:
-            self.maxZoomFactor = 2.96
-        }
-        
-        #if DEBUG
-        print("  [Zoom] \(lensName) lens maxZoomFactor set to \(self.maxZoomFactor)")
-        #endif
+
+    func indicateFocus(at point: CGPoint) {
+        hideFocus?.cancel()
+        focus.center = CGPoint(x: min(bounds.width - 37, max(37, point.x)), y: min(bounds.height - 37, max(37, point.y)))
+        focus.show()
+        let work = DispatchWorkItem { [weak self] in self?.focus.fade() }
+        hideFocus = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: work)
     }
-    
-    // MARK: - Public Methods
-    public func setSession(_ session: AVCaptureSession) {
-        sessionQueue.async { [weak self] in
-            guard let self = self else { return }
-            DispatchQueue.main.async {
-                let newPreviewLayer = AVCaptureVideoPreviewLayer(session: session)
-                self.previewLayer = newPreviewLayer
-            }
-        }
+
+    func shutterFeedback() {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        curtain.alpha = 0.72
+        UIView.animate(withDuration: 0.14) { self.curtain.alpha = 0 }
     }
 }
-

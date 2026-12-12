@@ -14,28 +14,23 @@ extension SCCameraVC {
     /// 启动时恢复持久化的构图状态
     func restoreCompositionGuide() {
         let mode = SCCompositionType(rawValue: SCCameraSettingsManager.shared.compositionGuideMode) ?? .off
-        previewView.compositionMode = mode
-        previewView.isCompositionGuideVisible = SCCameraSettingsManager.shared.isCompositionGuideVisible
+        previewView.guide.mode = mode
+        previewView.guide.isGuideVisible = SCCameraSettingsManager.shared.isCompositionGuideVisible
         updateCompositionButton()
     }
     
     /// 应用构图选择（工具栏选项与快捷面板共用入口）
     /// - Parameter announce: 是否弹出顶部提示。快捷面板连续切换时关闭，避免提示条刷屏
     func applyCompositionGuide(_ mode: SCCompositionType, announce: Bool = true) {
-        previewView.compositionMode = mode
+        previewView.guide.mode = mode
         SCCameraSettingsManager.shared.compositionGuideMode = mode.rawValue
         if mode != .off {
             // 选中新构图时强制可见
-            previewView.isCompositionGuideVisible = true
+            previewView.guide.isGuideVisible = true
             SCCameraSettingsManager.shared.isCompositionGuideVisible = true
         }
         updateCompositionButton()
         
-        // 同步工具栏项，保证两个入口显示一致
-        if let item = toolBar.getItem(for: .composition) {
-            item.setState(mode)
-            toolBar.updateItem(item)
-        }
         compositionPicker?.updateSelection(mode)
         
         let generator = UIImpactFeedbackGenerator(style: .light)
@@ -47,13 +42,13 @@ extension SCCameraVC {
     
     /// 快捷开关（顶部按钮）：未选构图时应用三分法，否则切换显隐
     @objc func toggleCompositionGuide() {
-        if previewView.compositionMode == .off {
+        if previewView.guide.mode == .off {
             applyCompositionGuide(.thirds)
             return
         }
         
-        let visible = !previewView.isCompositionGuideVisible
-        previewView.isCompositionGuideVisible = visible
+        let visible = !previewView.guide.isGuideVisible
+        previewView.guide.isGuideVisible = visible
         SCCameraSettingsManager.shared.isCompositionGuideVisible = visible
         updateCompositionButton()
         
@@ -63,7 +58,8 @@ extension SCCameraVC {
     }
     
     private func updateCompositionButton() {
-        let active = previewView.compositionMode != .off && previewView.isCompositionGuideVisible
+        let active = previewView.guide.mode != .off && previewView.guide.isGuideVisible
+        gridButton.accessibilityValue = active ? previewView.guide.mode.title : "关闭"
         gridButton.tintColor = active ? SCConstants.themeColor : .white
     }
     
@@ -79,8 +75,8 @@ extension SCCameraVC {
         showCompositionPicker()
     }
     
-    private func showCompositionPicker() {
-        let picker = SCCompositionPickerView(selected: previewView.compositionMode)
+    func showCompositionPicker() {
+        let picker = SCCompositionPickerView(selected: previewView.guide.mode)
         picker.onSelect = { [weak self] mode in
             // 面板上的高亮与画面辅助线已是即时反馈，无需再弹提示
             self?.applyCompositionGuide(mode, announce: false)
@@ -89,20 +85,21 @@ extension SCCameraVC {
         // 点击面板以外任意位置关闭
         let dismissLayer = UIControl()
         dismissLayer.addTarget(self, action: #selector(dismissCompositionPicker), for: .touchUpInside)
-        view.addSubview(dismissLayer)
-        view.addSubview(picker)
+        stage.canvas.addSubview(dismissLayer)
+        stage.canvas.addSubview(picker)
         
         dismissLayer.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
         picker.snp.makeConstraints { make in
             make.top.equalTo(gridButton.snp.bottom).offset(8)
-            make.width.equalTo(SCCompositionPickerView.Metrics.width)
-            make.height.equalTo(SCCompositionPickerView.Metrics.height(for: SCCompositionType.allCases.count))
+            make.width.equalTo(SCCompositionPickerView.Metrics.width).priority(.high)
+            make.height.equalTo(SCCompositionPickerView.Metrics.height(for: SCCompositionType.allCases.count)).priority(.high)
+            make.bottom.lessThanOrEqualToSuperview().offset(-4)
             // 以按钮为中心，但不越过屏幕右边界
             make.centerX.equalTo(gridButton).priority(.high)
-            make.right.lessThanOrEqualTo(view.safeAreaLayoutGuide).offset(-12)
-            make.left.greaterThanOrEqualTo(view.safeAreaLayoutGuide).offset(12)
+            make.right.lessThanOrEqualTo(stage.canvas.safeAreaLayoutGuide).offset(-12)
+            make.left.greaterThanOrEqualTo(stage.canvas.safeAreaLayoutGuide).offset(12)
         }
         
         compositionPicker = picker
@@ -112,7 +109,7 @@ extension SCCameraVC {
         view.layoutIfNeeded()
         picker.scrollToSelected()
         picker.alpha = 0
-        picker.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
+        picker.transform = UIAccessibility.isReduceMotionEnabled ? .identity : CGAffineTransform(scaleX: 0.9, y: 0.9)
         UIView.animate(withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.85,
                        initialSpringVelocity: 0, options: .curveEaseOut) {
             picker.alpha = 1
@@ -130,7 +127,7 @@ extension SCCameraVC {
         
         UIView.animate(withDuration: 0.18, animations: {
             picker.alpha = 0
-            picker.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
+            picker.transform = UIAccessibility.isReduceMotionEnabled ? .identity : CGAffineTransform(scaleX: 0.9, y: 0.9)
         }, completion: { _ in
             picker.removeFromSuperview()
             dismissLayer?.removeFromSuperview()

@@ -7,14 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A3F96EE0A35C47A4A1CC0784 /* SCCompositionType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */; };
-		81097A85DB914D95ABA56300 /* SCCompositionType+Paths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E34C0A237C945F399F8715F /* SCCompositionType+Paths.swift */; };
+		06DD0A2DB81EC217F313E5E0 /* SparkCameraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E1231CCCB2B748C5F2DB88 /* SparkCameraTests.swift */; };
+		1C96F0E2750FE500A155C58C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DE4E857ABF09F3E69F47152 /* Foundation.framework */; };
+		22D7A947AEC8213C2B2039E7 /* SCCaptureRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194B20E63B1D4C338FBA60D3 /* SCCaptureRequest.swift */; };
+		246128B27B1BDFC0A2517928 /* SCLuminanceHistogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = B589933DA8E8B78EC301A40B /* SCLuminanceHistogram.swift */; };
+		2F752DCD0BBEF806D1C6167D /* SCImageRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F924B39CEEB747BDF73F5CC /* SCImageRenderer.swift */; };
 		32111E398B894D31BB8AFE0B /* SCCompositionGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8B1C2CF424048CBAC3D8B70 /* SCCompositionGuideView.swift */; };
-		A1B2C3D40001E5F600000001 /* SCCompositionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */; };
 		40240AFD2935491493D604B7 /* SCCameraVC+Composition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A61CC952D464CBDA06D5B6B /* SCCameraVC+Composition.swift */; };
 		780D51042D27C0AC0014A9E1 /* SCSVGImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780D51032D27C0AC0014A9E1 /* SCSVGImageLoader.swift */; };
 		780DDC222D267B66000CA610 /* UIFont+Custom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DDC202D267B66000CA610 /* UIFont+Custom.swift */; };
-		780DDCD12D268365000CA610 /* SCCameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DDCA92D268365000CA610 /* SCCameraManager.swift */; };
 		780DDCD22D268365000CA610 /* SCError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DDCAA2D268365000CA610 /* SCError.swift */; };
 		780DDCD32D268365000CA610 /* SCFocusBoxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DDCAB2D268365000CA610 /* SCFocusBoxView.swift */; };
 		780DDCD52D268365000CA610 /* SCHorizontalIndicatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DDCAD2D268365000CA610 /* SCHorizontalIndicatorView.swift */; };
@@ -34,21 +35,12 @@
 		7822E1842D40DC2C006186D1 /* SCActionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1522D40DC2C006186D1 /* SCActionSheet.swift */; };
 		7822E1852D40DC2C006186D1 /* SCAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1532D40DC2C006186D1 /* SCAlert.swift */; };
 		7822E1862D40DC2C006186D1 /* SwiftMessages+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1552D40DC2C006186D1 /* SwiftMessages+Extension.swift */; };
-		7822E1872D40DC2C006186D1 /* HomeVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1572D40DC2C006186D1 /* HomeVC.swift */; };
-		7822E1882D40DC2C006186D1 /* SCToolItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1592D40DC2C006186D1 /* SCToolItem.swift */; };
 		7822E1892D40DC2C006186D1 /* SCToolOption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E15A2D40DC2C006186D1 /* SCToolOption.swift */; };
 		7822E18A2D40DC2C006186D1 /* SCToolState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E15B2D40DC2C006186D1 /* SCToolState.swift */; };
 		7822E18B2D40DC2C006186D1 /* SCToolType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E15C2D40DC2C006186D1 /* SCToolType.swift */; };
 		7822E18C2D40DC2C006186D1 /* SCCameraSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E15E2D40DC2C006186D1 /* SCCameraSettings.swift */; };
 		7822E18D2D40DC2C006186D1 /* SCCameraSettingsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E15F2D40DC2C006186D1 /* SCCameraSettingsManager.swift */; };
-		7822E18E2D40DC2C006186D1 /* SCPhotoInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1602D40DC2C006186D1 /* SCPhotoInfo.swift */; };
-		7822E19C2D40DC2C006186D1 /* SCCameraToolBarDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1722D40DC2C006186D1 /* SCCameraToolBarDelegate.swift */; };
-		7822E19D2D40DC2C006186D1 /* TestVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1742D40DC2C006186D1 /* TestVC.swift */; };
 		7822E19E2D40DC2C006186D1 /* SCCameraToolBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1762D40DC2C006186D1 /* SCCameraToolBar.swift */; };
-		7822E19F2D40DC2C006186D1 /* SCCameraToolCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1772D40DC2C006186D1 /* SCCameraToolCell.swift */; };
-		7822E1A02D40DC2C006186D1 /* SCCameraToolOptionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E1782D40DC2C006186D1 /* SCCameraToolOptionsView.swift */; };
-		7822E1A22D40DC2C006186D1 /* SCLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7822E17B2D40DC2C006186D1 /* SCLoadingView.swift */; };
-		783345CE2D2BC01700CD3D67 /* SCScaleSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 783345CD2D2BC01700CD3D67 /* SCScaleSlider.swift */; };
 		78436AAD2E487A4000F39649 /* SCFilterParameter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A9A2E487A4000F39649 /* SCFilterParameter.swift */; };
 		78436AB02E487A4000F39649 /* SCFilterTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A9B2E487A4000F39649 /* SCFilterTemplate.swift */; };
 		78436AB32E487A4000F39649 /* SCCustomFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78436A982E487A4000F39649 /* SCCustomFilter.swift */; };
@@ -57,33 +49,57 @@
 		7868A9192D1412D700CBB2FB /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7868A90B2D1412D700CBB2FB /* AppDelegate.swift */; };
 		7868A91A2D1412D700CBB2FB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7868A90C2D1412D700CBB2FB /* Assets.xcassets */; };
 		7868A91C2D1412D700CBB2FB /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 7868A90F2D1412D700CBB2FB /* LaunchScreen.storyboard */; };
-		7868A91D2D1412D700CBB2FB /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 7868A9112D1412D700CBB2FB /* Main.storyboard */; };
-		7868A91E2D1412D700CBB2FB /* Podfile in Resources */ = {isa = PBXBuildFile; fileRef = 7868A9122D1412D700CBB2FB /* Podfile */; };
 		7868A91F2D1412D700CBB2FB /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7868A9132D1412D700CBB2FB /* SceneDelegate.swift */; };
 		78DD959E2E5D6391005C7166 /* SCFilterOptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95922E5D6391005C7166 /* SCFilterOptionView.swift */; };
 		78DD959F2E5D6391005C7166 /* SCParameterEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95972E5D6391005C7166 /* SCParameterEditorView.swift */; };
-		78DD95A02E5D6391005C7166 /* OptimizationValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95902E5D6391005C7166 /* OptimizationValidation.swift */; };
-		78DD95A12E5D6391005C7166 /* SCFilterAdjustView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95912E5D6391005C7166 /* SCFilterAdjustView.swift */; };
 		78DD95A22E5D6391005C7166 /* SCParameterListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95982E5D6391005C7166 /* SCParameterListView.swift */; };
-		78DD95A32E5D6391005C7166 /* SCPhotoPreviewToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD959A2E5D6391005C7166 /* SCPhotoPreviewToolbar.swift */; };
 		78DD95A42E5D6391005C7166 /* SCFilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95932E5D6391005C7166 /* SCFilterView.swift */; };
-		78DD95A52E5D6391005C7166 /* SCPhotoInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95992E5D6391005C7166 /* SCPhotoInfoView.swift */; };
-		78DD95A92E5D6391005C7166 /* SCFilterView+Save.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95942E5D6391005C7166 /* SCFilterView+Save.swift */; };
-		78DD95AA2E5D6391005C7166 /* SCPhotoZoomView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD959C2E5D6391005C7166 /* SCPhotoZoomView.swift */; };
 		78DD95AD2E5D65BC005C7166 /* SCPhotoPreviewVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */; };
+		81097A85DB914D95ABA56300 /* SCCompositionType+Paths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E34C0A237C945F399F8715F /* SCCompositionType+Paths.swift */; };
+		974A02BDD6D5FA483FCD4D28 /* SCPhotoLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1474AB7F7D6DBCBCBE0810CD /* SCPhotoLibrary.swift */; };
+		A1B2C3D40001E5F600000001 /* SCCompositionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */; };
+		A3F96EE0A35C47A4A1CC0784 /* SCCompositionType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */; };
+		A8B3E2911AAA4840B5224571 /* SparkCameraUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 069235187B9BCE1FCE593CCA /* SparkCameraUITests.swift */; };
+		B8BBB5026DC3B99B7285C219 /* SCPhotoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4C01AF33C782A561DE8B2A5 /* SCPhotoSource.swift */; };
+		BE80B62E4AA2D56DCEF93090 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DE4E857ABF09F3E69F47152 /* Foundation.framework */; };
+		DB02327ED4C32FDEA0092089 /* SCEditHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E30C5CF1CB11304E0FD03D /* SCEditHistory.swift */; };
+		DE2C1294CA790719ED876875 /* SCStageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 599F0859BB7E797D04E841D9 /* SCStageView.swift */; };
+		EB3B324F6B6F338536497D62 /* Pods_SparkCameraTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 58566567DB4FAE7EC95FF9FB /* Pods_SparkCameraTests.framework */; };
 		EF358B93AFDB670D408BB2BD /* Pods_SparkCamera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7C103E5C423F592342A2FB6 /* Pods_SparkCamera.framework */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		914AB25D1A831C142A8D955F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7868A8B12D140E8F00CBB2FB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7868A8B82D140E8F00CBB2FB;
+			remoteInfo = SparkCamera;
+		};
+		E4C49210777E1EFD0225835E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7868A8B12D140E8F00CBB2FB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7868A8B82D140E8F00CBB2FB;
+			remoteInfo = SparkCamera;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
-		86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionType.swift; sourceTree = "<group>"; };
+		069235187B9BCE1FCE593CCA /* SparkCameraUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SparkCameraUITests.swift; sourceTree = "<group>"; };
 		0E34C0A237C945F399F8715F /* SCCompositionType+Paths.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "SCCompositionType+Paths.swift"; sourceTree = "<group>"; };
-		D8B1C2CF424048CBAC3D8B70 /* SCCompositionGuideView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionGuideView.swift; sourceTree = "<group>"; };
-		A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionPickerView.swift; sourceTree = "<group>"; };
+		11E30C5CF1CB11304E0FD03D /* SCEditHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCEditHistory.swift; sourceTree = "<group>"; };
+		1474AB7F7D6DBCBCBE0810CD /* SCPhotoLibrary.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCPhotoLibrary.swift; sourceTree = "<group>"; };
+		194B20E63B1D4C338FBA60D3 /* SCCaptureRequest.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCCaptureRequest.swift; sourceTree = "<group>"; };
+		30C475D27E2EEB3DCB5CBC1D /* SparkCameraUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SparkCameraUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3A61CC952D464CBDA06D5B6B /* SCCameraVC+Composition.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "SCCameraVC+Composition.swift"; sourceTree = "<group>"; };
+		3F924B39CEEB747BDF73F5CC /* SCImageRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCImageRenderer.swift; sourceTree = "<group>"; };
+		58566567DB4FAE7EC95FF9FB /* Pods_SparkCameraTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_SparkCameraTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		599F0859BB7E797D04E841D9 /* SCStageView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCStageView.swift; sourceTree = "<group>"; };
+		5DE4E857ABF09F3E69F47152 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		5EAAE86D17748F0CE08BF087 /* Pods-SparkCamera.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCamera.debug.xcconfig"; path = "Target Support Files/Pods-SparkCamera/Pods-SparkCamera.debug.xcconfig"; sourceTree = "<group>"; };
 		780D51032D27C0AC0014A9E1 /* SCSVGImageLoader.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCSVGImageLoader.swift; sourceTree = "<group>"; };
 		780DDC202D267B66000CA610 /* UIFont+Custom.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "UIFont+Custom.swift"; sourceTree = "<group>"; };
-		780DDCA92D268365000CA610 /* SCCameraManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCameraManager.swift; sourceTree = "<group>"; };
 		780DDCAA2D268365000CA610 /* SCError.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCError.swift; sourceTree = "<group>"; };
 		780DDCAB2D268365000CA610 /* SCFocusBoxView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCFocusBoxView.swift; sourceTree = "<group>"; };
 		780DDCAD2D268365000CA610 /* SCHorizontalIndicatorView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCHorizontalIndicatorView.swift; sourceTree = "<group>"; };
@@ -103,21 +119,12 @@
 		7822E1522D40DC2C006186D1 /* SCActionSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCActionSheet.swift; sourceTree = "<group>"; };
 		7822E1532D40DC2C006186D1 /* SCAlert.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCAlert.swift; sourceTree = "<group>"; };
 		7822E1552D40DC2C006186D1 /* SwiftMessages+Extension.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "SwiftMessages+Extension.swift"; sourceTree = "<group>"; };
-		7822E1572D40DC2C006186D1 /* HomeVC.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HomeVC.swift; sourceTree = "<group>"; };
-		7822E1592D40DC2C006186D1 /* SCToolItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCToolItem.swift; sourceTree = "<group>"; };
 		7822E15A2D40DC2C006186D1 /* SCToolOption.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCToolOption.swift; sourceTree = "<group>"; };
 		7822E15B2D40DC2C006186D1 /* SCToolState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCToolState.swift; sourceTree = "<group>"; };
 		7822E15C2D40DC2C006186D1 /* SCToolType.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCToolType.swift; sourceTree = "<group>"; };
 		7822E15E2D40DC2C006186D1 /* SCCameraSettings.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCameraSettings.swift; sourceTree = "<group>"; };
 		7822E15F2D40DC2C006186D1 /* SCCameraSettingsManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCameraSettingsManager.swift; sourceTree = "<group>"; };
-		7822E1602D40DC2C006186D1 /* SCPhotoInfo.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCPhotoInfo.swift; sourceTree = "<group>"; };
-		7822E1722D40DC2C006186D1 /* SCCameraToolBarDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCameraToolBarDelegate.swift; sourceTree = "<group>"; };
-		7822E1742D40DC2C006186D1 /* TestVC.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TestVC.swift; sourceTree = "<group>"; };
 		7822E1762D40DC2C006186D1 /* SCCameraToolBar.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCameraToolBar.swift; sourceTree = "<group>"; };
-		7822E1772D40DC2C006186D1 /* SCCameraToolCell.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCameraToolCell.swift; sourceTree = "<group>"; };
-		7822E1782D40DC2C006186D1 /* SCCameraToolOptionsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCameraToolOptionsView.swift; sourceTree = "<group>"; };
-		7822E17B2D40DC2C006186D1 /* SCLoadingView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCLoadingView.swift; sourceTree = "<group>"; };
-		783345CD2D2BC01700CD3D67 /* SCScaleSlider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCScaleSlider.swift; sourceTree = "<group>"; };
 		78436A982E487A4000F39649 /* SCCustomFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCCustomFilter.swift; sourceTree = "<group>"; };
 		78436A992E487A4000F39649 /* SCCustomFilterManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCCustomFilterManager.swift; sourceTree = "<group>"; };
 		78436A9A2E487A4000F39649 /* SCFilterParameter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterParameter.swift; sourceTree = "<group>"; };
@@ -128,22 +135,24 @@
 		7868A90C2D1412D700CBB2FB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7868A90D2D1412D700CBB2FB /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7868A90E2D1412D700CBB2FB /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
-		7868A9102D1412D700CBB2FB /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		7868A9122D1412D700CBB2FB /* Podfile */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Podfile; sourceTree = "<group>"; };
 		7868A9132D1412D700CBB2FB /* SceneDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
-		78DD95902E5D6391005C7166 /* OptimizationValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptimizationValidation.swift; sourceTree = "<group>"; };
-		78DD95912E5D6391005C7166 /* SCFilterAdjustView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterAdjustView.swift; sourceTree = "<group>"; };
 		78DD95922E5D6391005C7166 /* SCFilterOptionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterOptionView.swift; sourceTree = "<group>"; };
 		78DD95932E5D6391005C7166 /* SCFilterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCFilterView.swift; sourceTree = "<group>"; };
-		78DD95942E5D6391005C7166 /* SCFilterView+Save.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SCFilterView+Save.swift"; sourceTree = "<group>"; };
 		78DD95972E5D6391005C7166 /* SCParameterEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterEditorView.swift; sourceTree = "<group>"; };
 		78DD95982E5D6391005C7166 /* SCParameterListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterListView.swift; sourceTree = "<group>"; };
-		78DD95992E5D6391005C7166 /* SCPhotoInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoInfoView.swift; sourceTree = "<group>"; };
-		78DD959A2E5D6391005C7166 /* SCPhotoPreviewToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoPreviewToolbar.swift; sourceTree = "<group>"; };
-		78DD959C2E5D6391005C7166 /* SCPhotoZoomView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoZoomView.swift; sourceTree = "<group>"; };
 		78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoPreviewVC.swift; sourceTree = "<group>"; };
+		86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionType.swift; sourceTree = "<group>"; };
 		8DEB818EFD478EA8CA72924F /* Pods-SparkCamera.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCamera.release.xcconfig"; path = "Target Support Files/Pods-SparkCamera/Pods-SparkCamera.release.xcconfig"; sourceTree = "<group>"; };
+		9537B2286744C70240F8F92B /* Pods-SparkCameraTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCameraTests.debug.xcconfig"; path = "Target Support Files/Pods-SparkCameraTests/Pods-SparkCameraTests.debug.xcconfig"; sourceTree = "<group>"; };
+		A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionPickerView.swift; sourceTree = "<group>"; };
+		B48B64BDA89386724FA411D2 /* SparkCameraTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SparkCameraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B589933DA8E8B78EC301A40B /* SCLuminanceHistogram.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCLuminanceHistogram.swift; sourceTree = "<group>"; };
+		C4970C3120CBD0919DF34915 /* Pods-SparkCameraTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCameraTests.release.xcconfig"; path = "Target Support Files/Pods-SparkCameraTests/Pods-SparkCameraTests.release.xcconfig"; sourceTree = "<group>"; };
+		D8B1C2CF424048CBAC3D8B70 /* SCCompositionGuideView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionGuideView.swift; sourceTree = "<group>"; };
+		E4C01AF33C782A561DE8B2A5 /* SCPhotoSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCPhotoSource.swift; sourceTree = "<group>"; };
 		E7C103E5C423F592342A2FB6 /* Pods_SparkCamera.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_SparkCamera.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		F4E1231CCCB2B748C5F2DB88 /* SparkCameraTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SparkCameraTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -155,6 +164,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		83041EA5ECBA68AFFC1353C9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1C96F0E2750FE500A155C58C /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0F911B93E9C2DA095CB77D3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BE80B62E4AA2D56DCEF93090 /* Foundation.framework in Frameworks */,
+				EB3B324F6B6F338536497D62 /* Pods_SparkCameraTests.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -163,8 +189,19 @@
 			children = (
 				5EAAE86D17748F0CE08BF087 /* Pods-SparkCamera.debug.xcconfig */,
 				8DEB818EFD478EA8CA72924F /* Pods-SparkCamera.release.xcconfig */,
+				C4970C3120CBD0919DF34915 /* Pods-SparkCameraTests.release.xcconfig */,
+				9537B2286744C70240F8F92B /* Pods-SparkCameraTests.debug.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		6F3B4C36B59F980F4A53306A /* SparkCameraTests */ = {
+			isa = PBXGroup;
+			children = (
+				F4E1231CCCB2B748C5F2DB88 /* SparkCameraTests.swift */,
+			);
+			name = SparkCameraTests;
+			path = SparkCameraTests;
 			sourceTree = "<group>";
 		};
 		780D50FB2D27BC090014A9E1 /* Resource */ = {
@@ -178,9 +215,9 @@
 			isa = PBXGroup;
 			children = (
 				78463F532D2F7C2000D7FA4C /* SCConstants.swift */,
-				783345CD2D2BC01700CD3D67 /* SCScaleSlider.swift */,
 				780D51032D27C0AC0014A9E1 /* SCSVGImageLoader.swift */,
 				780DDC202D267B66000CA610 /* UIFont+Custom.swift */,
+				599F0859BB7E797D04E841D9 /* SCStageView.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -190,7 +227,6 @@
 			children = (
 				D8B1C2CF424048CBAC3D8B70 /* SCCompositionGuideView.swift */,
 				0E34C0A237C945F399F8715F /* SCCompositionType+Paths.swift */,
-				780DDCA92D268365000CA610 /* SCCameraManager.swift */,
 				780DDCAA2D268365000CA610 /* SCError.swift */,
 				780DDCAB2D268365000CA610 /* SCFocusBoxView.swift */,
 				780DDCAD2D268365000CA610 /* SCHorizontalIndicatorView.swift */,
@@ -200,6 +236,7 @@
 				780DDCB12D268365000CA610 /* SCSession.swift */,
 				780DDCB22D268365000CA610 /* SCUtils.swift */,
 				780DDCB32D268365000CA610 /* SCVideoSession.swift */,
+				194B20E63B1D4C338FBA60D3 /* SCCaptureRequest.swift */,
 			);
 			path = CameraKit;
 			sourceTree = "<group>";
@@ -241,19 +278,10 @@
 			path = Extensions;
 			sourceTree = "<group>";
 		};
-		7822E1582D40DC2C006186D1 /* Home */ = {
-			isa = PBXGroup;
-			children = (
-				7822E1572D40DC2C006186D1 /* HomeVC.swift */,
-			);
-			path = Home;
-			sourceTree = "<group>";
-		};
 		7822E15D2D40DC2C006186D1 /* Tools */ = {
 			isa = PBXGroup;
 			children = (
 				86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */,
-				7822E1592D40DC2C006186D1 /* SCToolItem.swift */,
 				7822E15A2D40DC2C006186D1 /* SCToolOption.swift */,
 				7822E15B2D40DC2C006186D1 /* SCToolState.swift */,
 				7822E15C2D40DC2C006186D1 /* SCToolType.swift */,
@@ -267,7 +295,7 @@
 				7822E15D2D40DC2C006186D1 /* Tools */,
 				7822E15E2D40DC2C006186D1 /* SCCameraSettings.swift */,
 				7822E15F2D40DC2C006186D1 /* SCCameraSettingsManager.swift */,
-				7822E1602D40DC2C006186D1 /* SCPhotoInfo.swift */,
+				E4C01AF33C782A561DE8B2A5 /* SCPhotoSource.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -282,28 +310,10 @@
 			path = PhotoPreview;
 			sourceTree = "<group>";
 		};
-		7822E1732D40DC2C006186D1 /* Protocols */ = {
-			isa = PBXGroup;
-			children = (
-				7822E1722D40DC2C006186D1 /* SCCameraToolBarDelegate.swift */,
-			);
-			path = Protocols;
-			sourceTree = "<group>";
-		};
-		7822E1752D40DC2C006186D1 /* Test */ = {
-			isa = PBXGroup;
-			children = (
-				7822E1742D40DC2C006186D1 /* TestVC.swift */,
-			);
-			path = Test;
-			sourceTree = "<group>";
-		};
 		7822E1792D40DC2C006186D1 /* ToolBar */ = {
 			isa = PBXGroup;
 			children = (
 				7822E1762D40DC2C006186D1 /* SCCameraToolBar.swift */,
-				7822E1772D40DC2C006186D1 /* SCCameraToolCell.swift */,
-				7822E1782D40DC2C006186D1 /* SCCameraToolOptionsView.swift */,
 			);
 			path = ToolBar;
 			sourceTree = "<group>";
@@ -313,7 +323,6 @@
 			children = (
 				A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */,
 				7822E1792D40DC2C006186D1 /* ToolBar */,
-				7822E17B2D40DC2C006186D1 /* SCLoadingView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -324,11 +333,8 @@
 				7822E1512D40DC2C006186D1 /* Camera */,
 				7822E1542D40DC2C006186D1 /* Common */,
 				7822E1562D40DC2C006186D1 /* Extensions */,
-				7822E1582D40DC2C006186D1 /* Home */,
 				7822E1612D40DC2C006186D1 /* Models */,
 				7822E1712D40DC2C006186D1 /* PhotoPreview */,
-				7822E1732D40DC2C006186D1 /* Protocols */,
-				7822E1752D40DC2C006186D1 /* Test */,
 				7822E17C2D40DC2C006186D1 /* Views */,
 			);
 			path = Modules;
@@ -341,6 +347,9 @@
 				78436A992E487A4000F39649 /* SCCustomFilterManager.swift */,
 				78436A9A2E487A4000F39649 /* SCFilterParameter.swift */,
 				78436A9B2E487A4000F39649 /* SCFilterTemplate.swift */,
+				1474AB7F7D6DBCBCBE0810CD /* SCPhotoLibrary.swift */,
+				11E30C5CF1CB11304E0FD03D /* SCEditHistory.swift */,
+				3F924B39CEEB747BDF73F5CC /* SCImageRenderer.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -352,6 +361,9 @@
 				7868A8BA2D140E8F00CBB2FB /* Products */,
 				66933ACF6D534257F7A6CE7E /* Pods */,
 				88AE9370E3F73C4E988C86BC /* Frameworks */,
+				6F3B4C36B59F980F4A53306A /* SparkCameraTests */,
+				E05BC1A24673543F4A0BEA60 /* SparkCameraUITests */,
+				7868A9122D1412D700CBB2FB /* Podfile */,
 			);
 			sourceTree = "<group>";
 		};
@@ -359,6 +371,8 @@
 			isa = PBXGroup;
 			children = (
 				7868A8B92D140E8F00CBB2FB /* SparkCamera.app */,
+				B48B64BDA89386724FA411D2 /* SparkCameraTests.xctest */,
+				30C475D27E2EEB3DCB5CBC1D /* SparkCameraUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -372,9 +386,7 @@
 				7822C4372D379F5800849682 /* Extensions */,
 				7868A90D2D1412D700CBB2FB /* Info.plist */,
 				7868A90F2D1412D700CBB2FB /* LaunchScreen.storyboard */,
-				7868A9112D1412D700CBB2FB /* Main.storyboard */,
 				7822E17D2D40DC2C006186D1 /* Modules */,
-				7868A9122D1412D700CBB2FB /* Podfile */,
 				7817491D2D1D2DE700521F2D /* ProFont-Bold.ttf */,
 				7817491E2D1D2DE700521F2D /* ProFont-regular.ttf */,
 				780D50FB2D27BC090014A9E1 /* Resource */,
@@ -387,16 +399,11 @@
 		78DD959D2E5D6391005C7166 /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				78DD95902E5D6391005C7166 /* OptimizationValidation.swift */,
-				78DD95912E5D6391005C7166 /* SCFilterAdjustView.swift */,
 				78DD95922E5D6391005C7166 /* SCFilterOptionView.swift */,
 				78DD95932E5D6391005C7166 /* SCFilterView.swift */,
-				78DD95942E5D6391005C7166 /* SCFilterView+Save.swift */,
 				78DD95972E5D6391005C7166 /* SCParameterEditorView.swift */,
 				78DD95982E5D6391005C7166 /* SCParameterListView.swift */,
-				78DD95992E5D6391005C7166 /* SCPhotoInfoView.swift */,
-				78DD959A2E5D6391005C7166 /* SCPhotoPreviewToolbar.swift */,
-				78DD959C2E5D6391005C7166 /* SCPhotoZoomView.swift */,
+				B589933DA8E8B78EC301A40B /* SCLuminanceHistogram.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -409,17 +416,55 @@
 			path = VC;
 			sourceTree = "<group>";
 		};
+		80D35D21EF868392E81D1936 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				5DE4E857ABF09F3E69F47152 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
 		88AE9370E3F73C4E988C86BC /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				E7C103E5C423F592342A2FB6 /* Pods_SparkCamera.framework */,
+				80D35D21EF868392E81D1936 /* iOS */,
+				58566567DB4FAE7EC95FF9FB /* Pods_SparkCameraTests.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		E05BC1A24673543F4A0BEA60 /* SparkCameraUITests */ = {
+			isa = PBXGroup;
+			children = (
+				069235187B9BCE1FCE593CCA /* SparkCameraUITests.swift */,
+			);
+			name = SparkCameraUITests;
+			path = SparkCameraUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0A293EE138BB7EAEA52CF620 /* SparkCameraTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 51B48213179E68827DC5D20D /* Build configuration list for PBXNativeTarget "SparkCameraTests" */;
+			buildPhases = (
+				F0C70CAF4F2DD792D8C6EECE /* [CP] Check Pods Manifest.lock */,
+				D4222A95C3A82781D7AF44F8 /* Sources */,
+				F0F911B93E9C2DA095CB77D3 /* Frameworks */,
+				696669CE73C2C42DDC517647 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F00FEBD9A749CA1BA89D7850 /* PBXTargetDependency */,
+			);
+			name = SparkCameraTests;
+			productName = SparkCameraTests;
+			productReference = B48B64BDA89386724FA411D2 /* SparkCameraTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		7868A8B82D140E8F00CBB2FB /* SparkCamera */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7868A8CD2D140E9000CBB2FB /* Build configuration list for PBXNativeTarget "SparkCamera" */;
@@ -438,6 +483,24 @@
 			productName = SparkCamera;
 			productReference = 7868A8B92D140E8F00CBB2FB /* SparkCamera.app */;
 			productType = "com.apple.product-type.application";
+		};
+		9BE421984EB135D2110FA7F6 /* SparkCameraUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3B630276DBF6403DCBCB23B9 /* Build configuration list for PBXNativeTarget "SparkCameraUITests" */;
+			buildPhases = (
+				3168B8400029D8E3F6FAE5F4 /* Sources */,
+				83041EA5ECBA68AFFC1353C9 /* Frameworks */,
+				D348413B13776DAA825CB25B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				37FFF8EB60F80F3303EE8683 /* PBXTargetDependency */,
+			);
+			name = SparkCameraUITests;
+			productName = SparkCameraUITests;
+			productReference = 30C475D27E2EEB3DCB5CBC1D /* SparkCameraUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -468,21 +531,35 @@
 			projectRoot = "";
 			targets = (
 				7868A8B82D140E8F00CBB2FB /* SparkCamera */,
+				0A293EE138BB7EAEA52CF620 /* SparkCameraTests */,
+				9BE421984EB135D2110FA7F6 /* SparkCameraUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		696669CE73C2C42DDC517647 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7868A8B72D140E8F00CBB2FB /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				7817491F2D1D2DE800521F2D /* ProFont-Bold.ttf in Resources */,
-				7868A91E2D1412D700CBB2FB /* Podfile in Resources */,
 				7868A91C2D1412D700CBB2FB /* LaunchScreen.storyboard in Resources */,
 				781749202D1D2DE800521F2D /* ProFont-regular.ttf in Resources */,
 				7868A91A2D1412D700CBB2FB /* Assets.xcassets in Resources */,
-				7868A91D2D1412D700CBB2FB /* Main.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D348413B13776DAA825CB25B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -497,13 +574,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SparkCamera/Pods-SparkCamera-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-SparkCamera/Pods-SparkCamera-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -532,9 +605,39 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
+		F0C70CAF4F2DD792D8C6EECE /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-SparkCameraTests-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		3168B8400029D8E3F6FAE5F4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A8B3E2911AAA4840B5224571 /* SparkCameraUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7868A8B52D140E8F00CBB2FB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -545,9 +648,7 @@
 				A1B2C3D40001E5F600000001 /* SCCompositionPickerView.swift in Sources */,
 				40240AFD2935491493D604B7 /* SCCameraVC+Composition.swift in Sources */,
 				7822E18C2D40DC2C006186D1 /* SCCameraSettings.swift in Sources */,
-				783345CE2D2BC01700CD3D67 /* SCScaleSlider.swift in Sources */,
 				7822E18B2D40DC2C006186D1 /* SCToolType.swift in Sources */,
-				7822E1872D40DC2C006186D1 /* HomeVC.swift in Sources */,
 				78DD95AD2E5D65BC005C7166 /* SCPhotoPreviewVC.swift in Sources */,
 				780DDCDA2D268365000CA610 /* SCUtils.swift in Sources */,
 				7822E1862D40DC2C006186D1 /* SwiftMessages+Extension.swift in Sources */,
@@ -555,29 +656,18 @@
 				7822E18A2D40DC2C006186D1 /* SCToolState.swift in Sources */,
 				780DDCD82D268365000CA610 /* SCPreviewView.swift in Sources */,
 				780DDCDB2D268365000CA610 /* SCVideoSession.swift in Sources */,
-				7822E1A02D40DC2C006186D1 /* SCCameraToolOptionsView.swift in Sources */,
 				780DDCD62D268365000CA610 /* SCLensModel.swift in Sources */,
 				78436AAD2E487A4000F39649 /* SCFilterParameter.swift in Sources */,
 				78436AB02E487A4000F39649 /* SCFilterTemplate.swift in Sources */,
 				78436AB32E487A4000F39649 /* SCCustomFilter.swift in Sources */,
 				78436AB72E487A4000F39649 /* SCCustomFilterManager.swift in Sources */,
 				780DDC222D267B66000CA610 /* UIFont+Custom.swift in Sources */,
-				7822E19F2D40DC2C006186D1 /* SCCameraToolCell.swift in Sources */,
-				7822E19C2D40DC2C006186D1 /* SCCameraToolBarDelegate.swift in Sources */,
 				7822E1842D40DC2C006186D1 /* SCActionSheet.swift in Sources */,
 				7822E17E2D40DC2C006186D1 /* SCCameraVC.swift in Sources */,
-				7822E19D2D40DC2C006186D1 /* TestVC.swift in Sources */,
 				78DD959E2E5D6391005C7166 /* SCFilterOptionView.swift in Sources */,
 				78DD959F2E5D6391005C7166 /* SCParameterEditorView.swift in Sources */,
-				78DD95A02E5D6391005C7166 /* OptimizationValidation.swift in Sources */,
-				78DD95A12E5D6391005C7166 /* SCFilterAdjustView.swift in Sources */,
 				78DD95A22E5D6391005C7166 /* SCParameterListView.swift in Sources */,
-				78DD95A32E5D6391005C7166 /* SCPhotoPreviewToolbar.swift in Sources */,
 				78DD95A42E5D6391005C7166 /* SCFilterView.swift in Sources */,
-				78DD95A52E5D6391005C7166 /* SCPhotoInfoView.swift in Sources */,
-				78DD95A92E5D6391005C7166 /* SCFilterView+Save.swift in Sources */,
-				78DD95AA2E5D6391005C7166 /* SCPhotoZoomView.swift in Sources */,
-				7822E1A22D40DC2C006186D1 /* SCLoadingView.swift in Sources */,
 				780DDCD92D268365000CA610 /* SCSession.swift in Sources */,
 				7822E1822D40DC2C006186D1 /* SCLensSelectorView.swift in Sources */,
 				780DDCD52D268365000CA610 /* SCHorizontalIndicatorView.swift in Sources */,
@@ -589,18 +679,45 @@
 				7868A9192D1412D700CBB2FB /* AppDelegate.swift in Sources */,
 				780DDCD72D268365000CA610 /* SCPhotoSession.swift in Sources */,
 				7822E1802D40DC2C006186D1 /* SCCameraVC+ToolBarDelegate.swift in Sources */,
-				7822E18E2D40DC2C006186D1 /* SCPhotoInfo.swift in Sources */,
 				7822E1852D40DC2C006186D1 /* SCAlert.swift in Sources */,
-				7822E1882D40DC2C006186D1 /* SCToolItem.swift in Sources */,
-				780DDCD12D268365000CA610 /* SCCameraManager.swift in Sources */,
 				780DDCD32D268365000CA610 /* SCFocusBoxView.swift in Sources */,
 				780DDCD22D268365000CA610 /* SCError.swift in Sources */,
 				7822C4382D379F5800849682 /* UIImage+Extension.swift in Sources */,
 				7868A91F2D1412D700CBB2FB /* SceneDelegate.swift in Sources */,
+				22D7A947AEC8213C2B2039E7 /* SCCaptureRequest.swift in Sources */,
+				B8BBB5026DC3B99B7285C219 /* SCPhotoSource.swift in Sources */,
+				974A02BDD6D5FA483FCD4D28 /* SCPhotoLibrary.swift in Sources */,
+				DB02327ED4C32FDEA0092089 /* SCEditHistory.swift in Sources */,
+				2F752DCD0BBEF806D1C6167D /* SCImageRenderer.swift in Sources */,
+				DE2C1294CA790719ED876875 /* SCStageView.swift in Sources */,
+				246128B27B1BDFC0A2517928 /* SCLuminanceHistogram.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4222A95C3A82781D7AF44F8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				06DD0A2DB81EC217F313E5E0 /* SparkCameraTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		37FFF8EB60F80F3303EE8683 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = SparkCamera;
+			target = 7868A8B82D140E8F00CBB2FB /* SparkCamera */;
+			targetProxy = E4C49210777E1EFD0225835E /* PBXContainerItemProxy */;
+		};
+		F00FEBD9A749CA1BA89D7850 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = SparkCamera;
+			target = 7868A8B82D140E8F00CBB2FB /* SparkCamera */;
+			targetProxy = 914AB25D1A831C142A8D955F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		7868A90F2D1412D700CBB2FB /* LaunchScreen.storyboard */ = {
@@ -611,17 +728,78 @@
 			name = LaunchScreen.storyboard;
 			sourceTree = "<group>";
 		};
-		7868A9112D1412D700CBB2FB /* Main.storyboard */ = {
-			isa = PBXVariantGroup;
-			children = (
-				7868A9102D1412D700CBB2FB /* Base */,
-			);
-			name = Main.storyboard;
-			sourceTree = "<group>";
-		};
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		41DAF2F29CF710FEFE8184E5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C4970C3120CBD0919DF34915 /* Pods-SparkCameraTests.release.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				DEVELOPMENT_TEAM = 97KXK82D47;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dzw.SparkCameraTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SparkCamera.app/SparkCamera";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		41E13F26F85512C8942B4CE5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9537B2286744C70240F8F92B /* Pods-SparkCameraTests.debug.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				DEVELOPMENT_TEAM = 97KXK82D47;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dzw.SparkCameraTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SparkCamera.app/SparkCamera";
+			};
+			name = Debug;
+		};
+		6A877A3502C8069794BF8C3F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				DEVELOPMENT_TEAM = 97KXK82D47;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dzw.SparkCameraUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SparkCamera;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		7868A8CB2D140E9000CBB2FB /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -674,7 +852,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -731,7 +909,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -755,13 +933,11 @@
 				INFOPLIST_FILE = SparkCamera/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "需要访问相机以进行拍照";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "需要访问相册以保存照片";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "需要访问从相册选择照片";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
-				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -792,13 +968,11 @@
 				INFOPLIST_FILE = SparkCamera/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "需要访问相机以进行拍照";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "需要访问相册以保存照片";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "需要访问从相册选择照片";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
-				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -815,9 +989,48 @@
 			};
 			name = Release;
 		};
+		9F78FF8B1E7F8BF07B691573 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				DEVELOPMENT_TEAM = 97KXK82D47;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dzw.SparkCameraUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SparkCamera;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		3B630276DBF6403DCBCB23B9 /* Build configuration list for PBXNativeTarget "SparkCameraUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A877A3502C8069794BF8C3F /* Release */,
+				9F78FF8B1E7F8BF07B691573 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		51B48213179E68827DC5D20D /* Build configuration list for PBXNativeTarget "SparkCameraTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				41DAF2F29CF710FEFE8184E5 /* Release */,
+				41E13F26F85512C8942B4CE5 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		7868A8B42D140E8F00CBB2FB /* Build configuration list for PBXProject "SparkCamera" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

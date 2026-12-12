@@ -47,27 +47,8 @@ extension SCFilterParameter {
         }
     }
     
-    /// 与 SCFilterView.updateParameter 的键名保持一致
-    var key: String? {
-        switch self {
-        case .presetTemplates: return nil
-        case .brightness: return "亮度"
-        case .contrast: return "对比度"
-        case .saturation: return "饱和度"
-        case .exposure: return "曝光"
-        case .highlights: return "高光"
-        case .shadows: return "阴影"
-        case .grain: return "颗粒感"
-        case .sharpness: return "锐度"
-        case .blur: return "模糊"
-        case .glow: return "光晕"
-        case .edgeStrength: return "边缘强度"
-        case .red: return "红色"
-        case .green: return "绿色"
-        case .blue: return "蓝色"
-        }
-    }
-    
+    var key: String? { self == .presetTemplates ? nil : displayName }
+
     /// UI 显示范围（s），非引擎值
     var minValue: Float {
         switch self {
@@ -77,11 +58,11 @@ extension SCFilterParameter {
         case .saturation: return -100
         case .exposure: return -200
         case .highlights: return -100
-        case .shadows: return -100
+        case .shadows: return 0
         case .grain: return 0
         case .sharpness: return 0
         case .blur: return 0
-        case .glow: return -100
+        case .glow: return 0
         case .edgeStrength: return 0
         case .red, .green, .blue: return -100
         }
@@ -95,10 +76,10 @@ extension SCFilterParameter {
         case .contrast: return 100
         case .saturation: return 100
         case .exposure: return 200
-        case .highlights: return 100
+        case .highlights: return 0
         case .shadows: return 100
         case .grain: return 100
-        case .sharpness: return 150
+        case .sharpness: return 100
         case .blur: return 100
         case .glow: return 100
         case .edgeStrength: return 100
@@ -136,7 +117,7 @@ extension SCFilterParameter {
         case .highlights: return 0
         case .shadows: return 0
         case .grain: return 0
-        case .sharpness: return 25
+        case .sharpness: return 0
         case .blur: return 0
         case .glow: return 0
         case .edgeStrength: return 0
@@ -161,18 +142,14 @@ extension SCFilterParameter {
         case .exposure:
             return s / 50.0 // EV
         case .highlights:
-            // GPUImage: 0..1, 默认1，减小变暗亮部；无法>1增亮
             return max(0.0, min(1.0, 1.0 + min(0.0, s) / 100.0))
         case .shadows:
-            // GPUImage: 0..1，增大提亮阴影；无法<0变暗
             return max(0.0, min(1.0, max(0.0, s) / 100.0))
         case .grain:
             return max(0.0, min(1.0, s / 100.0))
         case .sharpness:
-            // 推荐 s/25 → 0..6，GPU 支持 -4..4，这里夹到 0..4
             return max(0.0, min(4.0, s / 25.0))
         case .blur:
-            // 半径像素：0..30，SCFilterView 内部用 blurRadiusInPixels
             return max(0.0, min(30.0, 0.3 * s))
         case .glow:
             return s / 100.0
@@ -191,7 +168,7 @@ extension SCFilterParameter {
         case .brightness:
             return v * 100.0
         case .contrast:
-            return 50.0 * (logf(v) / logf(2.0))
+            return 50.0 * (logf(max(v, 0.25)) / logf(2.0))
         case .saturation:
             return (v - 1.0) * 100.0
         case .exposure:
@@ -217,5 +194,3 @@ extension SCFilterParameter {
         }
     }
 }
-
-

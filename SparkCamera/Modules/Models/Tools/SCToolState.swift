@@ -316,10 +316,8 @@ public enum SCShutterSpeedState: Float, CaseIterable {
     case speed1 = 1.0           // 1s
     
     /// 工具栏中可选的档位。与本枚举同源，避免选项与状态两份清单各自维护
-    public static let selectableCases: [SCShutterSpeedState] = [
-        .auto, .speed1_1000, .speed1_500, .speed1_250, .speed1_125, .speed1_60, .speed1_30
-    ]
-    
+    public static let selectableCases = allCases
+
     /// 显式书写而非由 rawValue 反算：1/60s 存的是 0.0167，
     /// Int(1/0.0167) 会截断成 59，1/15s 会变 14，1/4s 会被格式化成 "0.3s"
     public var title: String {

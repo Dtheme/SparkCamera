@@ -1,12 +1,9 @@
 import UIKit
-import GPUImage
 
 /// 滤镜模板
 public struct SCFilterTemplate {
     /// 滤镜名称
     public let name: String
-    /// 预览图
-    public let thumbnail: UIImage?
     /// 滤镜类型
     public let type: FilterType
     /// 滤镜参数
@@ -29,7 +26,7 @@ public struct SCFilterTemplate {
     }
     
     /// 滤镜参数
-    public struct FilterParameters {
+    public struct FilterParameters: Equatable {
         // 基础参数
         var brightness: CGFloat = 0.0     // 亮度 (-1.0 to 1.0)
         var contrast: CGFloat = 1.0       // 对比度 (0.0 to 4.0)
@@ -211,173 +208,69 @@ public struct SCFilterTemplate {
         p.red = CGFloat(parameters["红色"] ?? 1.0)
         p.green = CGFloat(parameters["绿色"] ?? 1.0)
         p.blue = CGFloat(parameters["蓝色"] ?? 1.0)
-        return SCFilterTemplate(name: name, thumbnail: nil, type: .custom, parameters: p)
+        return SCFilterTemplate(name: name, type: .custom, parameters: p)
     }
     
     // MARK: - 预设滤镜模板
     static let templates: [SCFilterTemplate] = [
         SCFilterTemplate(
             name: "原图",
-            thumbnail: UIImage(named: "sample_original"),
             type: .original,
             parameters: FilterParameters()
         ),
         SCFilterTemplate(
             name: "富士胶片",
-            thumbnail: UIImage(named: "sample_fujifilm"),
             type: .fujiFilm,
             parameters: FilterParameters.fujiFilm
         ),
         SCFilterTemplate(
             name: "拍立得",
-            thumbnail: UIImage(named: "sample_polaroid"),
             type: .polaroid,
             parameters: FilterParameters.polaroid
         ),
         SCFilterTemplate(
             name: "黑白",
-            thumbnail: UIImage(named: "sample_blackwhite"),
             type: .blackAndWhite,
             parameters: FilterParameters.blackAndWhite
         ),
         SCFilterTemplate(
             name: "复古",
-            thumbnail: UIImage(named: "sample_vintage"),
             type: .vintage,
             parameters: FilterParameters.vintage
         ),
         SCFilterTemplate(
             name: "梦幻",
-            thumbnail: UIImage(named: "sample_dreamy"),
             type: .dreamy,
             parameters: FilterParameters.dreamy
         ),
         SCFilterTemplate(
             name: "电影",
-            thumbnail: UIImage(named: "sample_cinematic"),
             type: .cinematic,
             parameters: FilterParameters.cinematic
         ),
         SCFilterTemplate(
             name: "蓝调",
-            thumbnail: UIImage(named: "sample_retroblue"),
             type: .retroBlue,
             parameters: FilterParameters.retroBlue
         ),
         SCFilterTemplate(
             name: "柔焦",
-            thumbnail: UIImage(named: "sample_softfocus"),
             type: .softFocus,
             parameters: FilterParameters.softFocus
         ),
         SCFilterTemplate(
             name: "日系清新",
-            thumbnail: UIImage(named: "sample_japanese"),
             type: .japaneseStyle,
             parameters: FilterParameters.japaneseStyle
         ),
         SCFilterTemplate(
             name: "偏振滤镜",
-            thumbnail: UIImage(named: "sample_polarizing"),
             type: .polarizing,
             parameters: FilterParameters.polarizing
         )
     ]
     
     // MARK: - 应用滤镜
-    func applyFilter(to picture: GPUImagePicture, output: GPUImageInput) {
-        print("[FilterTemplate] 开始应用滤镜: \(name)")
-        
-        // 创建滤镜链
-        let brightnessFilter = GPUImageBrightnessFilter()         // 亮度
-        let contrastFilter = GPUImageContrastFilter()             // 对比度
-        let saturationFilter = GPUImageSaturationFilter()         // 饱和度
-        let exposureFilter = GPUImageExposureFilter()             // 曝光
-        let highlightShadowFilter = GPUImageHighlightShadowFilter() // 高光和阴影
-        let sharpenFilter = GPUImageSharpenFilter()               // 锐化
-        let gaussianBlurFilter = GPUImageGaussianBlurFilter()     // 高斯模糊
-        let colorFilter = GPUImageRGBFilter()                     // RGB颜色
-        let grayscaleFilter = GPUImageGrayscaleFilter()           // 灰度滤镜
-        
-        // 设置参数
-        brightnessFilter.brightness = parameters.brightness
-        contrastFilter.contrast = parameters.contrast
-        saturationFilter.saturation = parameters.saturation
-        exposureFilter.exposure = parameters.exposure
-        highlightShadowFilter.highlights = parameters.highlights
-        highlightShadowFilter.shadows = parameters.shadows
-        sharpenFilter.sharpness = parameters.sharpness
-        gaussianBlurFilter.blurRadiusInPixels = parameters.blur
-        colorFilter.red = parameters.red
-        colorFilter.green = parameters.green
-        colorFilter.blue = parameters.blue
-        
-        print("[FilterTemplate] 滤镜参数:")
-        print("- 亮度: \(parameters.brightness)")
-        print("- 对比度: \(parameters.contrast)")
-        print("- 饱和度: \(parameters.saturation)")
-        print("- 曝光: \(parameters.exposure)")
-        print("- 高光: \(parameters.highlights)")
-        print("- 阴影: \(parameters.shadows)")
-        print("- 锐化: \(parameters.sharpness)")
-        print("- 模糊: \(parameters.blur)")
-        print("- RGB: (\(parameters.red), \(parameters.green), \(parameters.blue))")
-        
-        // 如果是原图，直接输出
-        if type == .original {
-            print("[FilterTemplate] 原图模式，直接输出")
-            picture.addTarget(output)
-            return
-        }
-        
-        print("[FilterTemplate] 开始构建滤镜链，类型: \(type)")
-        
-        // 连接滤镜链
-        if type == .blackAndWhite {
-            // 黑白滤镜特殊处理
-            picture.addTarget(grayscaleFilter)
-            grayscaleFilter.addTarget(brightnessFilter)
-            brightnessFilter.addTarget(exposureFilter)
-            exposureFilter.addTarget(contrastFilter)
-            contrastFilter.addTarget(highlightShadowFilter)
-            highlightShadowFilter.addTarget(sharpenFilter)
-            
-            if parameters.blur > 0 {
-                sharpenFilter.addTarget(gaussianBlurFilter)
-                gaussianBlurFilter.addTarget(output)
-            } else {
-                sharpenFilter.addTarget(output)
-            }
-        } else if type == .polarizing {
-            // 偏振滤镜特殊处理
-            picture.addTarget(highlightShadowFilter)
-            highlightShadowFilter.addTarget(saturationFilter)
-            saturationFilter.addTarget(contrastFilter)
-            contrastFilter.addTarget(sharpenFilter)
-            sharpenFilter.addTarget(colorFilter)
-            colorFilter.addTarget(output)
-        } else {
-            // 其他滤镜正常处理
-            picture.addTarget(brightnessFilter)
-            brightnessFilter.addTarget(exposureFilter)
-            exposureFilter.addTarget(contrastFilter)
-            contrastFilter.addTarget(saturationFilter)
-            saturationFilter.addTarget(highlightShadowFilter)
-            highlightShadowFilter.addTarget(sharpenFilter)
-            
-            if parameters.blur > 0 {
-                sharpenFilter.addTarget(gaussianBlurFilter)
-                gaussianBlurFilter.addTarget(colorFilter)
-            } else {
-                sharpenFilter.addTarget(colorFilter)
-            }
-            
-            colorFilter.addTarget(output)
-        }
-        
-        print("[FilterTemplate] 滤镜链构建完成")
-    }
-    
     public func toParameters() -> [String: Float] {
         return [
             "亮度": Float(parameters.brightness),
@@ -397,23 +290,4 @@ public struct SCFilterTemplate {
         ]
     }
     
-    public static func defaultParameters() -> [String: Float] {
-        let defaultParams = FilterParameters()
-        return [
-            "亮度": Float(defaultParams.brightness),
-            "对比度": Float(defaultParams.contrast),
-            "饱和度": Float(defaultParams.saturation),
-            "曝光": Float(defaultParams.exposure),
-            "高光": Float(defaultParams.highlights),
-            "阴影": Float(defaultParams.shadows),
-            "颗粒感": Float(defaultParams.grain),
-            "锐度": Float(defaultParams.sharpness),
-            "模糊": Float(defaultParams.blur),
-            "光晕": Float(defaultParams.glow),
-            "边缘强度": Float(defaultParams.edgeStrength),
-            "红色": Float(defaultParams.red),
-            "绿色": Float(defaultParams.green),
-            "蓝色": Float(defaultParams.blue)
-        ]
-    }
-} 
+}
