@@ -56,8 +56,8 @@ The app targets iOS 15 and later. Its interface is in Simplified Chinese. You ca
 
 | Task | What you can do |
 | --- | --- |
-| Start a session | Go straight to the studio. Choose **拍摄** to shoot or **导入照片** to import. No setup tour or permissions are required to open the studio. Long-press the app icon for either shortcut. |
-| Plan a frame | Try 22 guide variations across 15 families on the lake scene. Carry a choice into the viewfinder, rotate a golden spiral or flip the horizon, triangle and S-curve guides. |
+| Start a session | Go straight to the studio. Tap the camera to shoot, the stack of prints to import or the album to open your drafts. No setup tour or permissions are required to open the studio. Long-press the app icon for either shortcut. |
+| Plan a frame | Swipe between a lake, an arcade and a sailboat to try symmetry, leading lines and thirds. Tap **显示辅助线** to carry a guide into the viewfinder or tap its name to choose from 22 variations across 15 families. |
 | Capture | Choose lenses, resolution, flash, EV, ISO, shutter speed and white balance when available. Set front-camera mirroring, select 4:3, 1:1 or 16:9 and use a 3, 5 or 10 second timer. |
 | Develop a look | Preview ten built-in filters on the current photo. Vary intensity, tune 14 individual controls and save custom presets. Manual adjustments survive changes to filter strength. |
 | Reframe | Keep the original aspect or crop to 1:1, 4:5, 3:2, 4:3 or 16:9. Swap orientation and reposition the frame. Guides follow the selected crop. Undo and redo cover both color and framing. |

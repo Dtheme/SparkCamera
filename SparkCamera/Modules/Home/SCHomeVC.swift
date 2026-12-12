@@ -4,24 +4,29 @@ import UIKit
 /// remain available even with camera access disabled or restricted.
 final class SCHomeVC: UIViewController {
     static let paper = UIColor(named: "StudioPaper") ?? .systemBackground
-    private let ink = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 0.82, green: 0.9, blue: 0.88, alpha: 1) :
+    private static let ink = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red: 0.84, green: 0.91, blue: 0.89, alpha: 1) :
             UIColor(red: 0.10, green: 0.20, blue: 0.23, alpha: 1)
     }
     private let stage = SCStageView()
     private let brand = UIImageView(image: UIImage(named: "Brand"))
     private let titleLabel = UILabel()
-    private let settings = UIButton.icon("gearshape", "拍摄选项", size: 20)
-    private let cover = UIImageView(image: UIImage(named: "Highland"))
-    private let lines = SCCompositionGuideView()
-    private let grid = UIButton(type: .system)
-    private let gridMenu = UIButton(type: .system)
-    private let shutter = UIButton(type: .system)
-    private let library = UIButton(type: .system)
-    private let drafts = UIButton(type: .system)
-    private let recent = UIButton(type: .system)
+    private let settings = UIButton(type: .custom)
+    private let album = SCStudioAlbum()
+    private let grid = UIButton(type: .custom)
+    private let gridMenu = UIButton(type: .custom)
+    private let guideMark = UIImageView(image: UIImage(named: "StudioGrid"))
+    private let guideTitle = UILabel()
+    private let guideCaption = UILabel()
+    private let shutter = SCStudioAction("拍摄", artwork: "StudioCamera", ink: SCHomeVC.ink)
+    private let library = SCStudioAction("导入照片", artwork: "StudioPrints", ink: SCHomeVC.ink)
+    private let drafts = SCStudioAction("本机草稿", artwork: "StudioAlbum", ink: SCHomeVC.ink)
+    private let recent = UIButton(type: .custom)
     private let divider = UIView()
+    private let baseline = UIView()
     private let latestCover = UIImageView()
+    private let recentTitle = UILabel()
+    private let recentCaption = UILabel()
     private let importer = SCImportCoordinator()
     private var latest: SCDraftStore.Item?
     private var loading = false
@@ -35,73 +40,74 @@ final class SCHomeVC: UIViewController {
         super.viewDidLoad()
         stage.overrideUserInterfaceStyle = .unspecified
         stage.backgroundColor = Self.paper
-        stage.controlsHeight = 218
+        stage.controlsHeight = 202
         stage.layoutContent = { [weak self] in self?.layout() }
-        [brand, titleLabel, settings, cover].forEach(stage.canvas.addSubview)
-        [lines, gridMenu, grid].forEach(cover.addSubview)
+        [brand, titleLabel, settings, album, gridMenu, grid, baseline].forEach(stage.canvas.addSubview)
         [shutter, library, drafts, recent, divider].forEach(stage.controls.addSubview)
-        latestCover.contentMode = .scaleAspectFill
-        latestCover.clipsToBounds = true
-        latestCover.layer.cornerRadius = 8
-        latestCover.layer.cornerCurve = .continuous
-        latestCover.isAccessibilityElement = false
-        recent.addSubview(latestCover)
+        [guideMark, guideTitle, guideCaption].forEach(gridMenu.addSubview)
+        [latestCover, recentTitle, recentCaption].forEach(recent.addSubview)
+        for label in [guideTitle, guideCaption, recentTitle, recentCaption] {
+            let primary = label === guideTitle || label === recentTitle
+            let font = UIFont.systemFont(ofSize: primary ? 16 : 13, weight: primary ? .semibold : .regular)
+            label.font = UIFontMetrics(forTextStyle: primary ? .headline : .footnote)
+                .scaledFont(for: font, maximumPointSize: primary ? 20 : 16)
+            label.adjustsFontForContentSizeCategory = true
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.84
+            label.textColor = primary ? Self.ink : Self.ink.withAlphaComponent(0.71)
+            label.isAccessibilityElement = false
+        }
+        for rule in [divider, baseline] {
+            rule.backgroundColor = Self.ink.withAlphaComponent(0.16)
+            rule.isUserInteractionEnabled = false
+        }
         brand.layer.cornerCurve = .continuous
-        brand.layer.cornerRadius = 12
+        brand.layer.cornerRadius = 10
         brand.clipsToBounds = true
+        brand.isAccessibilityElement = false
         titleLabel.text = "Spark Camera"
         titleLabel.accessibilityTraits = .header
         titleLabel.font = UIFont(descriptor: UIFont.systemFont(ofSize: 28, weight: .semibold)
             .fontDescriptor.withDesign(.serif) ?? UIFont.systemFont(ofSize: 28).fontDescriptor, size: 28)
-        titleLabel.textColor = ink
+        titleLabel.textColor = Self.ink
         titleLabel.adjustsFontSizeToFitWidth = true
         titleLabel.minimumScaleFactor = 0.54
-        settings.tintColor = ink
+        settings.accessibilityIdentifier = "拍摄选项"
         settings.accessibilityLabel = "拍摄选项"
+        let dial = UIImageView(image: UIImage(named: "StudioDial"))
+        dial.frame = CGRect(x: 4, y: 4, width: 36, height: 36)
+        dial.contentMode = .scaleAspectFit
+        dial.isAccessibilityElement = false
+        settings.addSubview(dial)
         settings.showsMenuAsPrimaryAction = true
         settings.menu = UIMenu(children: [
-            UIAction(title: "相机设置", image: UIImage(systemName: "slider.horizontal.3")) { [weak self] _ in
-                self?.showSettings()
-            },
-            UIAction(title: "操作指南", image: UIImage(systemName: "book")) { [weak self] _ in
-                self?.presentShootingGuide()
-            }
+            UIAction(title: "相机设置") { [weak self] _ in self?.showSettings() },
+            UIAction(title: "操作指南") { [weak self] _ in self?.presentShootingGuide() }
         ])
-        brand.isAccessibilityElement = false
-        cover.isAccessibilityElement = false
-        cover.contentMode = .scaleAspectFill
-        cover.layer.cornerCurve = .continuous
-        cover.layer.cornerRadius = 24
-        cover.clipsToBounds = true
-        cover.isUserInteractionEnabled = true
-        for button in [grid, gridMenu] {
-            button.tintColor = .white
-            button.backgroundColor = UIColor(white: 0.04, alpha: 0.57)
-            button.layer.cornerRadius = 21
-        }
-        grid.accessibilityLabel = "显示构图线"
-        grid.onPress { [weak self] in self?.toggleGuide() }
+        album.onTurn = { [weak self] in self?.updateGuideCaption() }
+        guideMark.contentMode = .scaleAspectFit
         gridMenu.accessibilityIdentifier = "取景构图"
+        gridMenu.accessibilityLabel = "选择构图"
         gridMenu.showsMenuAsPrimaryAction = true
-        gridMenu.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
-        gridMenu.semanticContentAttribute = .forceRightToLeft
-        gridMenu.setImage(UIImage(systemName: "chevron.down", withConfiguration:
-            UIImage.SymbolConfiguration(pointSize: 11, weight: .bold)), for: .normal)
-        styleAction(shutter, text: "拍摄", symbol: "camera.fill", primary: true)
-        styleAction(library, text: "导入照片", symbol: "photo.on.rectangle", primary: false)
+        grid.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        grid.titleLabel?.adjustsFontSizeToFitWidth = true
+        grid.titleLabel?.minimumScaleFactor = 0.78
+        grid.onPress { [weak self] in self?.toggleGuide() }
         shutter.onPress { [weak self] in _ = self?.perform(.shoot) }
         library.onPress { [weak self] in
             guard let self else { return }
             if self.importer.loading { self.importer.cancel() }
             else { _ = self.perform(.edit) }
         }
-        divider.backgroundColor = .separator
-        drafts.accessibilityIdentifier = "本机草稿"
         drafts.onPress { [weak self] in self?.openDrafts() }
         recent.onPress { [weak self] in
             guard let self else { return }
             if let item = self.latest { self.openDraft(item) }
             else { self.presentShootingGuide() }
+        }
+        for button in [grid, recent] {
+            button.addAction(UIAction { [weak button] _ in button?.alpha = 0.55 }, for: .touchDown)
+            button.addAction(UIAction { [weak button] _ in button?.alpha = 1 }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         }
         importer.onLoading = { [weak self] active in self?.setLoading(active) }
         importer.onResult = { [weak self] result in
@@ -127,72 +133,93 @@ final class SCHomeVC: UIViewController {
         resumePending()
     }
 
-    private func styleAction(_ button: UIButton, text: String, symbol: String, primary: Bool) {
-        var config = UIButton.Configuration.filled()
-        config.title = text
-        config.image = UIImage(systemName: symbol)
-        config.preferredSymbolConfigurationForImage = .init(pointSize: 18, weight: .medium)
-        config.imagePadding = 9
-        config.baseForegroundColor = primary ? Self.paper : ink
-        config.baseBackgroundColor = primary ? ink : ink.withAlphaComponent(0.09)
-        config.contentInsets = .init(top: 4, leading: 4, bottom: 4, trailing: 4)
-        config.cornerStyle = .fixed
-        config.background.cornerRadius = 17
-        button.configuration = config
-        button.accessibilityIdentifier = text
-        button.titleLabel?.adjustsFontSizeToFitWidth = true
-        button.titleLabel?.minimumScaleFactor = 0.7
-    }
-
     private func layout() {
-        let canvas = stage.canvas.bounds
-        let controls = stage.controls.bounds
+        let canvas = stage.canvas.bounds, controls = stage.controls.bounds
         let side = stage.isWide
         guard canvas.width > 0, controls.width > 0 else { return }
-        let margin = min(24, max(12, canvas.width * 0.052))
+        let margin = min(24, max(12, canvas.width * 0.05))
         let width = max(0, min(760, canvas.width - 2 * margin))
         let x = (canvas.width - width) / 2
-        let header: CGFloat = canvas.height < 340 ? 56 : 76
-        brand.isHidden = width < 210
-        let titleIndent: CGFloat = brand.isHidden ? 0 : 53
-        brand.frame = CGRect(x: x, y: header / 2 - 21, width: 42, height: 42)
-        titleLabel.frame = CGRect(x: x + titleIndent, y: header / 2 - 20, width: max(0, width - titleIndent - 44), height: 40)
-        settings.frame = CGRect(x: x + width - 44, y: header / 2 - 22, width: 44, height: 44)
-        cover.frame = CGRect(x: x, y: header, width: width, height: max(0, canvas.height - header - (side ? margin : 0)))
-        lines.frame = cover.bounds
-        grid.frame = CGRect(x: max(0, width - 56), y: max(0, cover.bounds.height - 56), width: 44, height: 44)
-        gridMenu.frame = CGRect(x: 12, y: grid.frame.minY, width: max(0, min(154, width - 76)), height: 44)
-        let pad = side ? min(18, controls.width * 0.05) : margin
+        let header: CGFloat = canvas.height < 340 ? 52 : 70
+        brand.isHidden = width < 212
+        let indent: CGFloat = brand.isHidden ? 0 : 51
+        brand.frame = CGRect(x: x, y: header / 2 - 20, width: 40, height: 40)
+        titleLabel.frame = CGRect(x: x + indent, y: header / 2 - 20, width: max(0, width - indent - 44), height: 40)
+        settings.frame = CGRect(x: x + width - 41, y: header / 2 - 22, width: 44, height: 44)
+        let short = canvas.height < 245
+        let note: CGFloat = short ? 48 : (side ? 65 : 74)
+        let picture = max(0, canvas.height - header - note)
+        album.frame = CGRect(x: x, y: header, width: width, height: picture)
+        let toggleWidth: CGFloat = width < 275 ? 58 : 78
+        let rowTop = header + picture
+        let mark: CGFloat = width < 280 ? 0 : 42
+        grid.frame = CGRect(x: x + width - toggleWidth, y: rowTop + note / 2 - 22, width: toggleWidth, height: 44)
+        gridMenu.frame = CGRect(x: x, y: rowTop, width: max(0, width - toggleWidth - 5), height: note)
+        guideMark.isHidden = mark == 0
+        guideMark.frame = CGRect(x: 0, y: note / 2 - 16, width: 32, height: 32)
+        let captionWidth = max(0, gridMenu.bounds.width - mark)
+        guideTitle.frame = CGRect(x: mark, y: note / 2 - (short ? 12 : 22), width: captionWidth, height: 24)
+        guideCaption.isHidden = short
+        guideCaption.frame = CGRect(x: mark, y: note / 2 + 3, width: captionWidth, height: 19)
+        baseline.isHidden = side
+        baseline.frame = CGRect(x: x, y: canvas.height - 0.5, width: width, height: 0.5)
+        let pad = side ? min(16, controls.width * 0.05) : margin
         let span = max(0, min(760, controls.width - 2 * pad))
         let left = (controls.width - span) / 2
-        let stack = side && controls.height > 274
-        let total: CGFloat = stack ? 260 : 194
-        let top = max(0, (controls.height - total) / 2)
-        let buttonWidth = stack ? span : max(0, (span - 12) / 2)
-        shutter.frame = CGRect(x: left, y: top, width: buttonWidth, height: 56)
-        library.frame = shutter.frame.offsetBy(dx: stack ? 0 : buttonWidth + 12, dy: stack ? 66 : 0)
-        let start = library.frame.maxY + 12
-        drafts.frame = CGRect(x: left, y: start, width: span, height: 60)
-        divider.frame = CGRect(x: left + 37, y: start + 60, width: max(0, span - 37), height: 0.5)
-        recent.frame = drafts.frame.offsetBy(dx: 0, dy: 61)
-        latestCover.frame = CGRect(x: 1, y: 13, width: 34, height: 34)
-        for row in [drafts, recent] {
-            row.viewWithTag(71)?.frame = CGRect(x: row.bounds.width - 13, y: 23, width: 9, height: 14)
+        let stack = side && controls.height >= 206
+        let height = min(controls.height, stack ? 420 : 202)
+        let top = (controls.height - height) / 2
+        let footer: CGFloat = min(height, height < 230 && stack ? 48 : 62)
+        let space = max(0, height - footer)
+        let step = floor((stack ? space : span) / 3)
+        for (i, button) in [shutter, library, drafts].enumerated() {
+            button.horizontal = stack
+            button.frame = stack
+                ? CGRect(x: left, y: top + CGFloat(i) * step, width: span, height: step)
+                : CGRect(x: left + CGFloat(i) * step, y: top + 5, width: step, height: max(0, space - 10))
         }
+        divider.frame = CGRect(x: left, y: top + space, width: span, height: 0.5)
+        recent.frame = CGRect(x: left, y: top + space, width: span, height: footer)
+        let coverWidth: CGFloat = latest == nil ? 45 : 38
+        latestCover.frame = CGRect(x: 0, y: footer / 2 - 18, width: coverWidth, height: 36)
+        let textX = coverWidth + 10
+        let narrow = span < 320 || latest != nil
+        recentTitle.frame = CGRect(x: textX, y: footer / 2 - (narrow ? 21 : 13), width: max(0, span - textX - 16), height: 26)
+        recentCaption.textAlignment = narrow ? .left : .right
+        let noteX = narrow ? textX : textX + 95
+        recentCaption.frame = CGRect(x: noteX, y: footer / 2 + (narrow ? 2 : -11), width: max(0, span - noteX - 4), height: 22)
+    }
+
+    private func updateGuideCaption() {
+        let active = album.mode != .off
+        let plate = album.plate
+        let selection = active ? album.mode : plate.guide
+        let titleLine = NSMutableAttributedString(string: selection.title)
+        titleLine.append(NSAttributedString(string: "  ▾", attributes: [
+            .font: UIFont.systemFont(ofSize: 13, weight: .medium),
+            .foregroundColor: Self.ink.withAlphaComponent(0.65)
+        ]))
+        guideTitle.attributedText = titleLine
+        guideCaption.text = selection == plate.guide ? plate.caption : selection.advice
+        gridMenu.accessibilityValue = selection.title
+        gridMenu.accessibilityHint = guideCaption.text
+        let title = active ? "隐藏构图线" : "显示构图线"
+        grid.accessibilityLabel = title
+        grid.accessibilityHint = active ? "下次拍摄时也会隐藏" : "将\(selection.title)用于下次拍摄"
+        grid.setTitle(active ? "隐藏辅助线" : "显示辅助线", for: .normal)
+        let activeInk = UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.70, blue: 0.48, alpha: 1) :
+                UIColor(red: 0.63, green: 0.25, blue: 0.11, alpha: 1)
+        }
+        grid.setTitleColor(active ? activeInk : SCConstants.guideColor, for: .normal)
     }
 
     private func refreshGuide() {
         let prefs = SCCameraSettingsManager.shared
         let chosen = SCCompositionType(rawValue: prefs.compositionGuideMode) ?? .off
         let mode = prefs.isCompositionGuideVisible ? chosen : .off
-        lines.mode = mode
-        gridMenu.setTitle((mode == .off ? "选择构图" : mode.title) + "  ", for: .normal)
-        grid.setImage(UIImage(systemName: mode == .off ? "grid" : "eye.slash"), for: .normal)
-        grid.accessibilityLabel = mode == .off ? "显示构图线" : "隐藏构图线"
-        grid.accessibilityHint = "应用到下次拍摄"
-        gridMenu.accessibilityLabel = "选择构图"
-        gridMenu.accessibilityValue = mode.title
-        gridMenu.accessibilityHint = mode == .off ? "选择辅助线后，将用于下次拍摄" : mode.advice
+        album.mode = mode
+        updateGuideCaption()
         let variants = SCCompositionType.families.map { family -> UIMenuElement in
             func action(_ type: SCCompositionType) -> UIAction {
                 UIAction(title: type.title, image: type.icon, state: mode == type ? .on : .off) { [weak self] _ in
@@ -206,21 +233,20 @@ final class SCHomeVC: UIViewController {
     }
 
     private func toggleGuide() {
-        let remembered = SCCompositionType(rawValue: SCCameraSettingsManager.shared.compositionGuideMode) ?? .off
-        applyGuide(lines.mode == .off ? (remembered == .off ? .thirds : remembered) : .off)
+        applyGuide(album.mode == .off ? album.plate.guide : .off)
     }
 
     private func applyGuide(_ mode: SCCompositionType) {
         let prefs = SCCameraSettingsManager.shared
         if mode != .off { prefs.compositionGuideMode = mode.rawValue }
         prefs.isCompositionGuideVisible = mode != .off
-        if UIAccessibility.isReduceMotionEnabled {
-            refreshGuide()
-        } else {
-            UIView.transition(with: lines, duration: 0.18, options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction]) {
-                self.refreshGuide()
-            }
+        if !UIAccessibility.isReduceMotionEnabled {
+            let fade = CATransition()
+            fade.duration = 0.18
+            fade.type = .fade
+            album.layer.add(fade, forKey: "guide")
         }
+        refreshGuide()
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
@@ -260,8 +286,8 @@ final class SCHomeVC: UIViewController {
         loading = state
         for button in [shutter, drafts, recent, settings, gridMenu, grid] { button.isEnabled = !state }
         library.isEnabled = !state || importer.loading
-        library.configuration?.title = importer.loading ? "取消载入" : "导入照片"
-        library.configuration?.showsActivityIndicator = state
+        library.setLoading(importer.loading, title: importer.loading ? "取消载入" : "导入照片")
+        album.isUserInteractionEnabled = !state
         if state { UIAccessibility.post(notification: .announcement, argument: "正在载入照片") }
     }
 
@@ -284,65 +310,38 @@ final class SCHomeVC: UIViewController {
             case .success(let list): self.renderDrafts(list)
             case .failure:
                 self.drafts.accessibilityValue = "暂时无法读取"
-                self.drafts.configuration?.subtitle = "暂时无法读取，轻点重试"
+                self.drafts.accessibilityHint = "轻点重试"
             }
         }
     }
 
     private func renderDrafts(_ items: [SCDraftStore.Item]) {
         latest = items.first
-        func row(_ button: UIButton, title: String, subtitle: String, icon: String) {
-            var config = UIButton.Configuration.plain()
-            config.image = UIImage(systemName: icon)
-            config.contentInsets = .init(top: 0, leading: 5, bottom: 0, trailing: 4)
-            config.imagePadding = 14
-            config.preferredSymbolConfigurationForImage = .init(pointSize: 18, weight: .medium)
-            config.title = title
-            config.subtitle = subtitle
-            config.titleAlignment = .leading
-            config.titleTextAttributesTransformer = .init { input in
-                var output = input
-                output.font = .systemFont(ofSize: 16, weight: .medium)
-                return output
-            }
-            config.subtitleTextAttributesTransformer = .init { [ink] input in
-                var output = input
-                output.font = .systemFont(ofSize: 13)
-                output.foregroundColor = ink.withAlphaComponent(0.73)
-                return output
-            }
-            config.baseForegroundColor = ink
-            config.titlePadding = 3
-            config.subtitleLineBreakMode = .byTruncatingTail
-            button.configuration = config
-            button.contentHorizontalAlignment = .leading
-            button.accessibilityIdentifier = title
-            button.accessibilityLabel = title
-            button.accessibilityValue = subtitle
-            if button.viewWithTag(71) == nil {
-                let arrow = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration:
-                    UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
-                arrow.tintColor = .tertiaryLabel
-                arrow.tag = 71
-                arrow.autoresizingMask = [.flexibleLeftMargin, .flexibleTopMargin, .flexibleBottomMargin]
-                button.addSubview(arrow)
-            }
-            button.configuration?.contentInsets.trailing = 18
-        }
-        row(drafts, title: "本机草稿", subtitle: items.isEmpty ? "保存原片和调整，随时回来继续" : "\(items.count) 份 · 仅保存在此设备", icon: "square.stack")
-        drafts.accessibilityValue = "\(items.count) 份"
-        latestCover.isHidden = latest == nil
+        drafts.displayCount(items.count)
+        drafts.accessibilityHint = "查看保存在这台设备上的照片与调整"
+        recent.isAccessibilityElement = true
+        latestCover.clipsToBounds = true
+        latestCover.layer.cornerCurve = .continuous
+        latestCover.isAccessibilityElement = false
         if let item = latest {
-            row(recent, title: "继续编辑", subtitle: "\(item.title) · \(item.date.formatted(date: .abbreviated, time: .shortened))", icon: "slider.horizontal.3")
-            recent.configuration?.image = nil
-            recent.configuration?.contentInsets.leading = 45
+            latestCover.contentMode = .scaleAspectFill
+            latestCover.layer.cornerRadius = 5
             SCDraftCover.load(item.thumbnail, into: latestCover)
+            recentTitle.text = "继续编辑"
+            recentCaption.text = "\(item.title) · \(item.date.formatted(date: .abbreviated, time: .shortened))"
+            recent.accessibilityIdentifier = "继续编辑"
+            recent.accessibilityLabel = "继续编辑"
         } else {
             SCDraftCover.clear(latestCover)
-            row(recent, title: "操作指南", subtitle: "了解构图、曝光与导出", icon: "book")
+            latestCover.layer.cornerRadius = 0
+            latestCover.contentMode = .scaleAspectFit
+            latestCover.image = UIImage(named: "StudioBook")
+            recentTitle.text = "拍摄手册"
+            recentCaption.text = "取景、调色与导出"
             recent.accessibilityIdentifier = "首页操作指南"
-            recent.accessibilityLabel = "查看操作指南"
+            recent.accessibilityLabel = "查看拍摄手册"
         }
+        recent.accessibilityValue = recentCaption.text
         stage.setNeedsLayout()
     }
 

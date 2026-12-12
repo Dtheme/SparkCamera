@@ -27,9 +27,10 @@ private final class SCShootingGuideVC: UITableViewController {
 
     private let sections = [
         ("工作台", [
-            ("photo.on.rectangle", "导入照片", "选取相册中的照片即可开始编辑。长按桌面的 App 图标，也能直接导入或拍摄。"),
-            ("square.stack", "保留草稿", "编辑时点右上角的更多，选择存为草稿。草稿保留原片与调整参数，仅存放在这台设备上。"),
-            ("slider.horizontal.3", "导出选项", "点编辑页顶部的尺寸选择文件格式、长边和画质。保存和分享使用同一组设置。")
+            ("StudioGrid", "构图画册", "左右滑动照片，看看不同构图。点「显示辅助线」即可用于下次拍摄。点构图名称可更换线型。"),
+            ("StudioPrints", "导入照片", "选取相册中的照片即可开始编辑。长按桌面的 App 图标，也能直接导入或拍摄。"),
+            ("StudioAlbum", "保留草稿", "编辑时点右上角的更多，选择存为草稿。草稿保留原片与调整参数，仅存放在这台设备上。"),
+            ("StudioDial", "导出选项", "点编辑页顶部的尺寸选择文件格式、长边和画质。保存和分享使用同一组设置。")
         ]),
         ("取景", [
             ("grid", "选择构图", "点网格选择辅助线。选好后，点按可隐藏或显示，长按可更换构图。"),
@@ -72,7 +73,13 @@ private final class SCShootingGuideVC: UITableViewController {
         content.secondaryTextProperties.font = .preferredFont(forTextStyle: .subheadline)
         content.secondaryTextProperties.color = .secondaryLabel
         content.secondaryTextProperties.numberOfLines = 0
-        content.image = UIImage(systemName: icon)
+        if path.section == 0 {
+            content.image = UIImage(named: icon)
+            content.imageProperties.maximumSize = CGSize(width: 32, height: 32)
+            content.imageProperties.reservedLayoutSize = CGSize(width: 32, height: 32)
+        } else {
+            content.image = UIImage(systemName: icon)
+        }
         content.imageProperties.tintColor = SCConstants.guideColor
         content.textToSecondaryTextVerticalPadding = 5
         content.directionalLayoutMargins.top = 13

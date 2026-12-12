@@ -55,6 +55,7 @@
 		78DD95AD2E5D65BC005C7166 /* SCPhotoPreviewVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */; };
 		81097A85DB914D95ABA56300 /* SCCompositionType+Paths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E34C0A237C945F399F8715F /* SCCompositionType+Paths.swift */; };
 		814B7700F62ABCC8837955E3 /* SCDraftsVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3094190D11C8FE24E07F4CF /* SCDraftsVC.swift */; };
+		863719DEC9718C037095ACF0 /* SCStudioViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EC9041FCEC63F7DCED0B8A6 /* SCStudioViews.swift */; };
 		974A02BDD6D5FA483FCD4D28 /* SCPhotoLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1474AB7F7D6DBCBCBE0810CD /* SCPhotoLibrary.swift */; };
 		A1B2C3D40001E5F600000001 /* SCCompositionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */; };
 		A3F96EE0A35C47A4A1CC0784 /* SCCompositionType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */; };
@@ -147,6 +148,7 @@
 		78DD95972E5D6391005C7166 /* SCParameterEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterEditorView.swift; sourceTree = "<group>"; };
 		78DD95982E5D6391005C7166 /* SCParameterListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCParameterListView.swift; sourceTree = "<group>"; };
 		78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoPreviewVC.swift; sourceTree = "<group>"; };
+		7EC9041FCEC63F7DCED0B8A6 /* SCStudioViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCStudioViews.swift; sourceTree = "<group>"; };
 		86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionType.swift; sourceTree = "<group>"; };
 		88BB5856FC0B0DA1910C7F6D /* SCExportOptionsVC.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCExportOptionsVC.swift; sourceTree = "<group>"; };
 		8DEB818EFD478EA8CA72924F /* Pods-SparkCamera.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCamera.release.xcconfig"; path = "Target Support Files/Pods-SparkCamera/Pods-SparkCamera.release.xcconfig"; sourceTree = "<group>"; };
@@ -465,6 +467,7 @@
 				B3094190D11C8FE24E07F4CF /* SCDraftsVC.swift */,
 				E3AC065A99E6922A5175767B /* SCPreferencesVC.swift */,
 				761263CC0926C5657EC927DE /* SCImportCoordinator.swift */,
+				7EC9041FCEC63F7DCED0B8A6 /* SCStudioViews.swift */,
 			);
 			name = Home;
 			path = Home;
@@ -728,6 +731,7 @@
 				31C7EB0188765E95BD32B2F7 /* SCDraftStore.swift in Sources */,
 				17C1AF60FD7788351173FEB7 /* SCExportOptions.swift in Sources */,
 				3B36E30FF32236F9D089D3CB /* SCExportOptionsVC.swift in Sources */,
+				863719DEC9718C037095ACF0 /* SCStudioViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

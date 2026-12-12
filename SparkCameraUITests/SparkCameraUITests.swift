@@ -24,6 +24,74 @@ final class SparkCameraUITests: XCTestCase {
     }
 
     @MainActor
+    func testHomeGalleryRecommendationsAndPinnedGuide() throws {
+        let app = startHome()
+        let gallery = app.scrollViews["构图画册"]
+        let guide = app.buttons["取景构图"]
+        let show = app.buttons["显示构图线"]
+        let hide = app.buttons["隐藏构图线"]
+        XCTAssertTrue(gallery.waitForExistence(timeout: 5))
+        try XCTSkipIf(hide.exists, "保留设备上已开启的构图线设置。")
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        defer {
+            XCUIDevice.shared.orientation = .portrait
+            if hide.exists {
+                // Return to Highland before restoring visibility, even after a failed assertion.
+                for _ in 0..<2 where gallery.value as? String != "1 / 3" { gallery.swipeRight() }
+                hide.tap()
+                XCTAssertTrue(show.waitForExistence(timeout: 5))
+            }
+        }
+
+        func checkPage(_ number: Int, guide title: String) {
+            let position = NSPredicate(format: "value == %@", "\(number) / 3")
+            let recommendation = NSPredicate(format: "value == %@ AND isHittable == YES", title)
+            wait(for: [expectation(for: position, evaluatedWith: gallery),
+                       expectation(for: recommendation, evaluatedWith: guide)], timeout: 6)
+        }
+
+        checkPage(1, guide: "水平对称")
+        gallery.swipeLeft()
+        checkPage(2, guide: "汇聚线")
+        record("Arcade")
+        gallery.swipeLeft()
+        checkPage(3, guide: "三分法")
+        record("Coast")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        checkPage(3, guide: "三分法")
+        XCTAssertTrue(app.frame.contains(guide.frame))
+        XCTAssertTrue(show.isHittable)
+        XCTAssertFalse(guide.frame.intersects(show.frame))
+        record("HomeWide")
+        XCUIDevice.shared.orientation = .portrait
+        checkPage(3, guide: "三分法")
+        gallery.swipeRight()
+        checkPage(2, guide: "汇聚线")
+        gallery.swipeRight()
+        checkPage(1, guide: "水平对称")
+
+        // Only the first page may toggle the remembered camera guide. Paging alone
+        // must not replace it with the recommendations for Arcade or Coast.
+        show.tap()
+        XCTAssertTrue(hide.waitForExistence(timeout: 5))
+        let pinned = try XCTUnwrap(guide.value as? String)
+        XCTAssertFalse(pinned.isEmpty)
+        gallery.swipeLeft()
+        checkPage(2, guide: pinned)
+        XCTAssertTrue(hide.isHittable)
+        gallery.swipeLeft()
+        checkPage(3, guide: pinned)
+        XCTAssertTrue(hide.isHittable)
+        gallery.swipeRight()
+        checkPage(2, guide: pinned)
+        gallery.swipeRight()
+        checkPage(1, guide: pinned)
+        hide.tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        checkPage(1, guide: "水平对称")
+    }
+
+    @MainActor
     func testUnavailableCameraKeepsImportAndHomeReachableAfterRotation() {
         let app = startHome()
         record("Home")
