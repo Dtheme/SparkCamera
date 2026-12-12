@@ -83,7 +83,8 @@ extension SCCameraVC {
         } completion: { [weak self] _ in
             picker.removeFromSuperview()
             guard let self, self.compositionPicker == nil, self.visible else { return }
-            UIAccessibility.post(notification: .layoutChanged, argument: self.gridButton)
+            UIAccessibility.post(notification: .layoutChanged,
+                                 argument: self.gridButton.isHidden ? self.brand : self.gridButton)
         }
     }
 }

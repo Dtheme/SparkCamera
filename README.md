@@ -1,50 +1,116 @@
+<div align="center">
+
+<img src="docs/assets/brand/SparkCamera.png" width="88" height="88" alt="Spark Camera" />
+
 # Spark Camera
 
-Swift、UIKit 与 AVFoundation 构建的 iPhone / iPad 相机。Core Image 在本地完成预览和导出，Realm 保存拍摄偏好和自定义预设。
+<p>
+  A photography studio for iPhone and iPad.<br />Plan a frame, take a picture, and return to an editable draft on your device.
+</p>
 
-## 运行
+<p>
+  <a href="SparkCamera.xcodeproj/project.pbxproj"><img src="https://img.shields.io/badge/iOS-15%2B-25434A?style=flat-square&labelColor=172D33" alt="iOS 15+" /></a>
+  <a href="SparkCamera.xcworkspace"><img src="https://img.shields.io/badge/Xcode-27.2-25434A?style=flat-square&labelColor=172D33" alt="Xcode 27.2" /></a>
+  <a href="SparkCamera/Modules"><img src="https://img.shields.io/badge/Swift-UIKit-25434A?style=flat-square&labelColor=172D33" alt="Swift and UIKit" /></a>
+  <a href="SparkCamera/Modules/PhotoPreview/Models/SCImageRenderer.swift"><img src="https://img.shields.io/badge/Core_Image-sRGB-25434A?style=flat-square&labelColor=172D33" alt="Core Image, sRGB" /></a>
+</p>
 
-使用 Xcode 27.2 打开 `SparkCamera.xcworkspace`，选择 `SparkCamera` scheme。应用最低支持 iOS 15，测试目标要求 iOS 17 或更高版本。仓库已包含锁定版本的 Pods。修改依赖时使用 CocoaPods 1.16.2 执行 `pod install`。真机运行前需选择自己的签名团队。
+<p>
+  <a href="#installation">Installation</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="#capabilities">Capabilities</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="#drafts-and-export">Drafts and export</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="#shortcuts-and-gestures">Gestures</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="#development">Development</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-模拟器使用标注为“示例”的本地照片，快门会按取景框比例裁切它。示例不自动保存。相机权限关闭或硬件暂不可用时，仍可点左下角导入照片，或长按打开示例。
+</div>
 
-## 拍摄
+<p align="center">
+  <picture>
+    <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/assets/screenshots/gallery-narrow-dark.jpg" />
+    <source media="(max-width: 700px)" srcset="docs/assets/screenshots/gallery-narrow-light.jpg" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/gallery-wide-dark.jpg" />
+    <img src="docs/assets/screenshots/gallery-wide-light.jpg" width="100%" alt="The studio, film editor and golden spiral crop tool" />
+  </picture>
+</p>
 
-- 轻点主体对焦和测光，长按锁定。标签显示当前镜头实际锁定的项目。点标签回到连续对焦，或点另一个主体重新测光。双指变焦，点镜头倍率可回到对应焦段。
-- 初次点网格选择辅助线。15 类构图包含 22 种方向和形态，缩略图随画幅变化。可旋转黄金螺旋、翻转 S 曲线、切换上下地平线。再次点按网格隐藏或恢复上次的选择，长按更换构图。
-- 双击画面打开水平仪。平拍对齐两段线，俯拍让十字接近圆心。进入对齐范围时会有触感反馈。
-- 左上角 SPARK 菜单可打开操作指南，或一键恢复自动测光和白平衡。
-- 可选 4:3、1:1、16:9 和 3、5、10 秒定时。再次按快门或离开相机会取消倒计时。iOS 17.2 及以上在相机就绪时支持系统硬件快门事件。
-- ISO 和快门按设备能力提供档位。手动曝光时未指定的一项沿用当前测光值，两项都切回自动后可调曝光补偿。点按 EV 数值归零。
-- 顶部保存菜单提供手动、JPEG、DNG + JPEG。RAW 拍摄使用原生焦段，不支持的镜头显示 JPEG* 并提示回退。DNG 保留传感器画幅，JPEG 按构图裁切。
-- 横屏宽窗口将操作区放到右侧。iPhone Duo 在系统报告折叠分区时分开布置画面与操作区，并避让相机遮挡。切换屏幕时保留拍摄和编辑状态。
+## Installation
 
-## 编辑与导出
+```sh
+git clone https://github.com/Dtheme/SparkCamera.git
+cd SparkCamera
+open SparkCamera.xcworkspace
+```
 
-- 点裁切图标重新构图。可保留原比例或选用 1:1、4:5、3:2、4:3、16:9。支持横竖切换，拖动选区、点按定位或一键居中，在选区内也可打开辅助线。裁切以拍摄画幅为界，使用原文件像素导出。切换滤镜保留构图，整图还原同时重置色彩和裁切。
-- 10 款内置滤镜使用当前照片生成缩略图。再点一次选中的滤镜即可调节强度。预设强度只影响配方，单独微调的参数会保留。长按单项或点复位按钮，可恢复到当前强度对应的预设值。连续拖动只记录一次撤销。
-- 横滑可选 14 项参数。加减按钮支持逐步调整，滑杆下方短线标出复位值。右上角菜单可保存当前调色配方，长按自定义预设可改名或删除。构图位置不会写入配方。
-- 轻点照片切换全屏，长按对比同一构图下的原色，双击或双指缩放。右上角菜单可查看照片信息和亮度直方图。点直方图开关明暗标记，蓝色和红色分别标出预览亮度接近纯黑和纯白的区域。占比为降采样估计，标记不会写入照片。
-- 预览仅保留最新待处理请求。未经裁切和调色的 JPEG 保存时复用原始数据，编辑结果单独输出为 sRGB JPEG。分享 JPEG 时会移除位置等元数据，保留方向。导出原始 DNG 将保留原文件及其元数据。
-- 系统照片选择器只交付选中的照片，等待下载时可以取消。保存只需相册添加权限。RAW 与配套 JPEG 作为同一个相册资源写入，其中一种拍摄失败时会提示并保留另一种。还可以单独保留未裁切原片。保存按钮会识别已保存的色彩和构图，避免重复写入。
+Use Xcode 27.2, select the `SparkCamera` scheme and press ⌘R. To run on a physical device, select your development team under **Signing & Capabilities** and choose a unique bundle identifier if needed. The workspace includes the locked Pods.
 
-## 验证
+The app targets iOS 15 and later. Its interface is in Simplified Chinese. You can import, edit and export photos in Simulator. Live capture and lens controls require a device with a camera.
 
-安装对应模拟器运行时后，可以在 Xcode 中按 ⌘U，或将下面的设备名换成本机已有的模拟器。
+## Capabilities
+
+| Task | What you can do |
+| --- | --- |
+| Start a session | Go straight to the studio. Choose **拍摄** to shoot or **导入照片** to import. No setup tour or permissions are required to open the studio. Long-press the app icon for either shortcut. |
+| Plan a frame | Try 22 guide variations across 15 families on the lake scene. Carry a choice into the viewfinder, rotate a golden spiral or flip the horizon, triangle and S-curve guides. |
+| Capture | Choose lenses, resolution, flash, EV, ISO, shutter speed and white balance when available. Set front-camera mirroring, select 4:3, 1:1 or 16:9 and use a 3, 5 or 10 second timer. |
+| Develop a look | Preview ten built-in filters on the current photo. Vary intensity, tune 14 individual controls and save custom presets. Manual adjustments survive changes to filter strength. |
+| Reframe | Keep the original aspect or crop to 1:1, 4:5, 3:2, 4:3 or 16:9. Swap orientation and reposition the frame. Guides follow the selected crop. Undo and redo cover both color and framing. |
+| Inspect | Zoom, compare with the original colors and check exposure details. Tap the luminance histogram for blue shadow and red highlight warnings. Estimates and overlays stay out of the exported image. |
+| Resize | Wide windows move the controls beside the image. On iPhone Duo, the layout uses the system’s display divisions and occlusions. Narrow viewfinders move secondary controls into the shooting menu. |
+
+<p align="center">
+  <img src="docs/assets/screenshots/editor-landscape.jpg" width="760" alt="Adjusting brightness beside the photo and its histogram in landscape" />
+</p>
+
+## Drafts and export
+
+Choose **更多 → 存为草稿** in the editor. Tap **继续编辑** on the next launch to pick up the same crop, recipe and adjustments. Undo starts from that saved state. Swipe left on a draft and confirm to remove it. Copies in Photos are unaffected.
+
+| Goal | Control | What is kept |
+| --- | --- | --- |
+| Keep editing | Save or update a draft | The encoded original, available DNG and edit settings stay on the device. Drafts are excluded from system backups. Export important work before uninstalling. |
+| Save as you shoot | Camera settings → Auto-save | Off, JPEG or DNG + JPEG. RAW uses a native lens and keeps the full sensor frame. Unsupported lenses fall back to JPEG with a notice. |
+| Export a finished photo | Tap the dimensions at the top of the editor | Choose JPEG or HEIF where available, full size or a 2048 px long edge, and one of two quality settings. Check the encoded size before saving. Smaller images are never enlarged. Settings apply to the current photo. |
+| Share a file | Share button | JPEG and HEIF share copies omit location data. Exporting the original DNG preserves its embedded metadata. |
+
+Camera access is requested when you shoot. The system picker delivers only the selected photo. Saving to Photos requests add-only access. If a write fails, you can keep a local draft. A privacy screen hides the preview in the app switcher by default.
+
+## Shortcuts and gestures
+
+| Where | Gesture | Result |
+| --- | --- | --- |
+| Viewfinder | Tap or hold the subject | Focus and meter, or lock supported controls. Tap the lock label to return to continuous adjustment. |
+| Viewfinder | Double-tap or pinch | Toggle the level or zoom. Align the crosshair and circle for overhead shots. |
+| Grid button | Tap or hold | Choose a guide, toggle its visibility or hold to change it. |
+| Shutter | Press again during a countdown | Cancel the timer. Hardware capture events are supported on compatible devices. |
+| Filters and adjustments | Tap the selected filter again or hold a parameter | Adjust intensity or restore the value for the current strength. |
+| Photo | Tap, hold or double-tap | Toggle full screen, compare original colors or zoom in. |
+| Custom preset | Hold a thumbnail | Rename or delete the recipe. Presets store color settings independently of the crop. |
+
+## Development
+
+- [Studio and import](SparkCamera/Modules/Home) handles launch, quick actions, the system picker and the draft list.
+- [CameraKit](SparkCamera/CameraKit) configures AVFoundation for the active lens. [Stage layout](SparkCamera/Utilities/SCStageView.swift) uses the current window geometry.
+- [The editor](SparkCamera/Modules/PhotoPreview) uses Core Image, coalesces preview requests and renders from the encoded original at export time. Processed output uses sRGB.
+- [The draft store](SparkCamera/Modules/Models/SCDraftStore.swift) uses protected files, content digests and atomic replacement. RealmSwift stores camera settings and custom presets. Use CocoaPods 1.16.2 and `pod install` when changing dependencies.
+- [Design notes and device checklist](docs/design.zh-CN.md) cover workflow research, original-file handling and hardware verification in Chinese.
+
+Test targets require iOS 17 or later. Press ⌘U or substitute an installed simulator in this command.
 
 ```sh
 xcodebuild -workspace SparkCamera.xcworkspace -scheme SparkCamera \
-  -destination 'platform=iOS Simulator,name=iPhone SE (3rd generation),OS=18.5' \
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5' \
   -parallel-testing-enabled NO test
 ```
 
-默认测试覆盖布局、镜头选择、构图几何、水平仪、滤镜色阶和肤色色卡、明暗标记、编辑历史与预设管理、手势和旋转、倒计时、8 种 EXIF 方向的偏心裁切、过期预览、原片恢复及分享隐私。模拟器的 Debug UI 测试使用内存中的设置与预设。额外的写入测试会向相册添加一张示例图，仅在专用测试模拟器上运行。将其已启动的设备标识设为 `UDID` 后执行以下命令。
+For the extra Photos workflows, run [`./Scripts/test-photos.sh`](Scripts/test-photos.sh). It creates a temporary iPhone 16 Pro simulator, seeds a fixture, grants add-only access, runs the full suite and removes that simulator on exit. The default runtime is iOS 18.5. Override `SPARK_DEVICE` and `SPARK_RUNTIME` with installed simulator type and runtime identifiers as needed. The fixture and test entry points are isolated from the app target.
 
-```sh
-xcrun simctl privacy "$UDID" grant photos-add dzw.SparkCamera
-xcodebuild -workspace SparkCamera.xcworkspace -scheme SparkCamera \
-  -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
-  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) SPARK_TEST_PHOTOS' test
-```
+## License
 
-发布前还需在真机检查前后相机切换、各焦段的对焦与低照度曝光锁定、硬件快门、水平仪和触感反馈、闪光灯、RAW 配对、折叠时拍摄方向、来电中断恢复，以及高像素照片连续导出的峰值内存和耗时。
+This repository does not currently specify an open-source license for the app. The bundled dependencies retain their own licenses. See [Realm](Pods/Realm/LICENSE) and [RealmSwift](Pods/RealmSwift/LICENSE).

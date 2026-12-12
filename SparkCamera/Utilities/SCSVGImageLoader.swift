@@ -27,7 +27,6 @@ public class SCSVGImageLoader {
         
         // 从 Assets.xcassets 加载图片
         guard var image = UIImage(named: named) else {
-            print("⚠️ [SVG] 加载失败: \(named)")
             return nil
         }
         

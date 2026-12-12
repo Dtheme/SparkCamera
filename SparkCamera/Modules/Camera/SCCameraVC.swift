@@ -3,7 +3,25 @@ import AVFoundation
 import CoreMotion
 import PhotosUI
 import AVKit
-import SwiftMessages
+
+/// Keep the leading navigation controls fixed. Move trailing controls to the menu
+/// one at a time when a fold or a resized window leaves less than 44 pt per target.
+struct SCCameraHeaderLayout {
+    let home = CGRect(x: 1, y: 2, width: 44, height: 46)
+    let options = CGRect(x: 45, y: 2, width: 44, height: 46)
+    let save: CGRect
+    let tools: [CGRect]
+
+    init(width: CGFloat) {
+        let available = max(0, width - options.maxX - 4)
+        let count = min(3, max(0, Int(available / 44) - 1))
+        let saveWidth = available >= 44 ? min(64, available - CGFloat(count) * 44) : 0
+        let toolWidth = min(48, (available - saveWidth) / CGFloat(max(1, count)))
+        let start = width - 4 - CGFloat(count) * toolWidth
+        save = CGRect(x: start - saveWidth, y: 2, width: saveWidth, height: 46)
+        tools = (0..<count).map { CGRect(x: start + CGFloat($0) * toolWidth, y: 2, width: toolWidth, height: 46) }
+    }
+}
 
 final class SCCameraVC: UIViewController {
     let stage = SCStageView()
@@ -22,7 +40,9 @@ final class SCCameraVC: UIViewController {
     let camera = SCPhotoSession()
     var capabilities = SCCameraCapabilities()
     var configuration = SCCameraConfiguration()
-    var demo = false
+    let homeButton = UIButton.icon("chevron.left", "返回首页", size: 20)
+    let importer = SCImportCoordinator()
+    var requestingCamera = false
     var showingRawFallback = false
     var ready = false { didSet { updateControls() } }
     var visible = false
@@ -38,8 +58,6 @@ final class SCCameraVC: UIViewController {
     private var lockedPoint: CGPoint?
     var guidePresented = false { didSet { updateHardwareShutter() } }
     var focusGeneration = 0
-    var importProgress: Progress?
-    var importID: UUID?
     var pendingEditor: SCPhotoPreviewVC?
     var pendingProblem: (Error, String)?
     var enableHardware: ((Bool) -> Void)?
@@ -69,9 +87,17 @@ final class SCCameraVC: UIViewController {
         super.viewDidLoad()
         stage.layoutContent = { [weak self] in self?.layoutContent() }
         previewView.onRotation = { [weak self] in self?.stage.setNeedsLayout() }
-        [previewView, brand, flashButton, gridButton, levelButton, autoSaveButton, lensSelector,
+        [previewView, homeButton, brand, flashButton, gridButton, levelButton, autoSaveButton, lensSelector,
          message, zoomLabel, countdown, activity].forEach(stage.canvas.addSubview)
         [toolBar, shutter, libraryButton, flipButton].forEach(stage.controls.addSubview)
+        configuration.mirrorFront = settings.mirrorFront
+        previewView.level.isHidden = !settings.rememberLevel || !settings.levelEnabled || !motion.isDeviceMotionAvailable
+        updateLevelControl()
+        homeButton.onPress { [weak self] in
+            guard let self, !self.busy else { return }
+            self.cancelCountdown()
+            self.dismiss(animated: !UIAccessibility.isReduceMotionEnabled)
+        }
         configureShootingMenu()
         installHardwareShutter()
         focusLock.isHidden = true
@@ -99,10 +125,7 @@ final class SCCameraVC: UIViewController {
         levelButton.onPress { [weak self] in self?.toggleLevel() }
         flipButton.onPress { [weak self] in self?.flipCamera() }
         libraryButton.onPress { [weak self] in self?.importPhoto() }
-        libraryButton.menu = UIMenu(children: [
-            UIAction(title: "打开示例照片", image: UIImage(systemName: "photo")) { [weak self] _ in self?.openSample() }
-        ])
-        libraryButton.accessibilityHint = "长按可使用示例照片"
+        libraryButton.accessibilityHint = "从系统相册选取一张照片"
         for button in [libraryButton, flipButton] {
             button.backgroundColor = SCConstants.panel
             button.layer.cornerRadius = 25
@@ -171,6 +194,7 @@ final class SCCameraVC: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         visible = true
+        guidePresented = false
         resume()
     }
 
@@ -182,9 +206,7 @@ final class SCCameraVC: UIViewController {
 
     private var finderAspect: CGFloat {
         let horizontal: Bool
-        if demo {
-            horizontal = stage.bounds.width > stage.bounds.height
-        } else if #available(iOS 17, *), let connection = previewView.previewLayer.connection,
+        if #available(iOS 17, *), let connection = previewView.previewLayer.connection,
                   previewView.captureAngle != nil {
             horizontal = Int((connection.videoRotationAngle / 90).rounded()).isMultiple(of: 2)
         } else {
@@ -199,24 +221,18 @@ final class SCCameraVC: UIViewController {
         let space = CGRect(x: 0, y: 52, width: canvas.width, height: max(0, canvas.height - 54))
         previewView.frame = SCStageLayout.fit(finderAspect, in: space)
         previewView.updateOrientation(orientation)
-        let compact = canvas.width < 318
-        brand.frame = CGRect(x: 4, y: 1, width: compact ? 44 : 96, height: 48)
-        let title = compact ? "" : "SPARK "
-        if brand.currentTitle != title {
-            brand.setTitle(title, for: .normal)
-            brand.setImage(UIImage(systemName: compact ? "ellipsis.circle" : "chevron.down",
-                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: compact ? 18 : 11, weight: .bold)), for: .normal)
-        }
-        let width = max(0, min(48, (canvas.width - brand.frame.maxX - 66) / 3))
-        let row = max(brand.frame.maxX, canvas.width - width * 3 - 70)
-        autoSaveButton.frame = CGRect(x: row, y: 2, width: 64, height: 46)
+        let header = SCCameraHeaderLayout(width: canvas.width)
+        homeButton.frame = header.home
+        brand.frame = header.options
+        autoSaveButton.isHidden = header.save.isEmpty
+        autoSaveButton.frame = header.save
         for (index, button) in [flashButton, gridButton, levelButton].enumerated() {
-            button.frame = CGRect(x: row + 64 + width * CGFloat(index), y: 2, width: width, height: 46)
+            button.isHidden = index >= header.tools.count
+            if !button.isHidden { button.frame = header.tools[index] }
         }
         let finder = previewView.frame
         if let point = lockedPoint {
-            let location = demo ? CGPoint(x: point.x * finder.width, y: point.y * finder.height) :
-                previewView.previewLayer.layerPointConverted(fromCaptureDevicePoint: point)
+            let location = previewView.previewLayer.layerPointConverted(fromCaptureDevicePoint: point)
             if previewView.bounds.contains(location) { previewView.indicateFocus(at: location, held: true, animated: false) }
             else { previewView.clearFocus() }
         }
@@ -228,7 +244,8 @@ final class SCCameraVC: UIViewController {
         focusLock.frame = CGRect(x: finder.midX - 66, y: finder.minY + 9, width: 132, height: 36)
         activity.center = CGPoint(x: finder.midX, y: finder.midY)
         countdown.frame = finder
-        zoomLabel.frame = CGRect(x: finder.midX - 36, y: finder.minY + 12, width: 72, height: 32)
+        let labelWidth = min(canvas.width, max(72, zoomLabel.intrinsicContentSize.width + 24))
+        zoomLabel.frame = CGRect(x: finder.midX - labelWidth / 2, y: finder.minY + 12, width: labelWidth, height: 32)
         let chooserWidth = min(finder.width, CGFloat(capabilities.stops.count) * 54)
         lensSelector.frame = CGRect(x: finder.midX - chooserWidth / 2, y: finder.maxY - 54, width: chooserWidth, height: 44)
 
@@ -251,13 +268,14 @@ final class SCCameraVC: UIViewController {
     func updateControls() {
         let available = ready && !busy
         let free = available && timer == nil
+        homeButton.isEnabled = !busy
         brand.isEnabled = !busy && timer == nil
         focusLock.isEnabled = free
         if !ready { clearFocusState() }
         updateHardwareShutter()
         shutter.isEnabled = available
         shutter.alpha = available ? 1 : 0.36
-        shutter.accessibilityLabel = timer != nil ? "取消倒计时" : demo ? "试拍示例" : "拍照"
+        shutter.accessibilityLabel = timer != nil ? "取消倒计时" : "拍照"
         let size: CGFloat = timer != nil ? 30 : 62
         SCConstants.animate {
             self.disc.bounds = CGRect(x: 0, y: 0, width: size, height: size)
@@ -267,7 +285,7 @@ final class SCCameraVC: UIViewController {
         }
         flipButton.isEnabled = free && capabilities.hasAlternateCamera
         flashButton.isEnabled = free && capabilities.flash
-        autoSaveButton.isEnabled = free && !demo
+        autoSaveButton.isEnabled = free
         gridButton.isEnabled = free
         levelButton.isEnabled = free && motion.isDeviceMotionAvailable
         toolBar.isUserInteractionEnabled = free
@@ -287,13 +305,19 @@ final class SCCameraVC: UIViewController {
     @objc private func shutterUp() { SCConstants.animate { self.disc.transform = .identity } }
 
     private func configureShootingMenu() {
-        brand.titleLabel?.font = .systemFont(ofSize: 17, weight: .heavy)
-        brand.tintColor = SCConstants.themeColor
-        brand.semanticContentAttribute = .forceRightToLeft
+        brand.tintColor = .white
+        brand.setImage(UIImage(systemName: "slider.horizontal.3", withConfiguration:
+            UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)), for: .normal)
         brand.accessibilityIdentifier = "拍摄选项"
         brand.accessibilityLabel = "拍摄选项"
         brand.showsMenuAsPrimaryAction = true
         brand.menu = UIMenu(children: [
+            UIAction(title: "相机设置", image: UIImage(systemName: "gearshape")) { [weak self] _ in
+                self?.presentPreferences()
+            },
+            UIDeferredMenuElement.uncached { [weak self] finish in
+                finish(self?.compactMenuItems() ?? [])
+            },
             UIAction(title: "选择构图方式", image: UIImage(systemName: "grid")) { [weak self] _ in
                 self?.showCompositionPicker()
             },
@@ -307,7 +331,7 @@ final class SCCameraVC: UIViewController {
                 self.toolBar.showSlider(false)
                 self.releaseFocus()
                 self.refreshTools()
-                if self.ready && !self.demo {
+                if self.ready {
                     self.ready = false
                     self.camera.start(self.configuration)
                 }
@@ -317,6 +341,59 @@ final class SCCameraVC: UIViewController {
                 self?.presentShootingGuide()
             }
         ])
+    }
+
+    private func compactMenuItems() -> [UIMenuElement] {
+        var items: [UIMenuElement] = []
+        for button in [autoSaveButton, flashButton] where button.isHidden && button.isEnabled {
+            if let menu = button.menu { items.append(menu) }
+        }
+        let guide = previewView.guide
+        if gridButton.isHidden, gridButton.isEnabled, guide.mode != .off {
+            items.append(UIAction(title: "构图辅助线", image: UIImage(systemName: "grid"),
+                                  state: guide.isGuideVisible ? .on : .off) { [weak self] _ in
+                self?.toggleCompositionGuide()
+            })
+        }
+        if levelButton.isHidden, levelButton.isEnabled {
+            items.append(UIAction(title: "水平仪", image: UIImage(systemName: "level"),
+                                  state: previewView.level.isHidden ? .off : .on) { [weak self] _ in
+                self?.toggleLevel()
+            })
+        }
+        return items
+    }
+
+    func notify(_ text: String) {
+        hideZoom?.cancel()
+        zoomLabel.text = text
+        zoomLabel.isHidden = false
+        zoomLabel.adjustsFontSizeToFitWidth = true
+        stage.setNeedsLayout()
+        UIAccessibility.post(notification: .announcement, argument: text)
+        let hide = DispatchWorkItem { [weak self] in self?.zoomLabel.isHidden = true }
+        hideZoom = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: hide)
+    }
+
+    private func presentPreferences() {
+        guidePresented = true
+        let generation = settings.resetGeneration
+        let editor = SCPreferencesVC { [weak self] in
+            guard let self else { return }
+            if self.settings.resetGeneration != generation {
+                self.configuration.maximizeResolution = false
+                self.previewView.level.isHidden = true
+                self.updateLevelControl()
+                self.restoreCompositionGuide()
+            }
+            self.configuration.mirrorFront = self.settings.mirrorFront
+            self.configureTools()
+            self.stage.setNeedsLayout()
+        }
+        let navigation = UINavigationController(rootViewController: editor)
+        navigation.modalPresentationStyle = .fullScreen
+        present(navigation, animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     private func installHardwareShutter() {
@@ -335,7 +412,7 @@ final class SCCameraVC: UIViewController {
     }
 
     private func updateHardwareShutter() {
-        enableHardware?(ready && !demo && !busy && visible && !guidePresented && compositionPicker == nil)
+        enableHardware?(ready && !busy && visible && !guidePresented && compositionPicker == nil)
     }
 
     private func clearFocusState() {
@@ -347,7 +424,7 @@ final class SCCameraVC: UIViewController {
 
     func releaseFocus() {
         clearFocusState()
-        if !demo, ready { camera.focus(at: CGPoint(x: 0.5, y: 0.5)) }
+        if ready { camera.focus(at: CGPoint(x: 0.5, y: 0.5)) }
     }
 
     @objc private func holdFocus(_ press: UILongPressGestureRecognizer) {
@@ -356,13 +433,12 @@ final class SCCameraVC: UIViewController {
         clearFocusState()
         let generation = focusGeneration
         previewView.indicateFocus(at: point, held: true)
-        let target = demo ? CGPoint(x: point.x / max(1, previewView.bounds.width), y: point.y / max(1, previewView.bounds.height)) :
-            previewView.previewLayer.captureDevicePointConverted(fromLayerPoint: point)
+        let target = previewView.previewLayer.captureDevicePointConverted(fromLayerPoint: point)
         let show: (String?) -> Void = { [weak self] modes in
             guard let self, self.focusGeneration == generation, self.ready else { return }
             guard let modes else {
                 self.clearFocusState()
-                SwiftMessages.showInfoMessage("当前镜头不支持锁定")
+                self.notify("当前镜头不支持锁定")
                 return
             }
             self.zoomLabel.isHidden = true
@@ -372,19 +448,17 @@ final class SCCameraVC: UIViewController {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             UIAccessibility.post(notification: .announcement, argument: "\(modes) 已锁定")
         }
-        if demo { show("示例") }
-        else { camera.focus(at: target, hold: true, completion: show) }
+        camera.focus(at: target, hold: true, completion: show)
     }
 
     @objc private func focus(_ tap: UITapGestureRecognizer) {
         let location = tap.location(in: previewView)
         clearFocusState()
         previewView.indicateFocus(at: location)
-        if !demo { camera.focus(at: previewView.previewLayer.captureDevicePointConverted(fromLayerPoint: location)) }
+        camera.focus(at: previewView.previewLayer.captureDevicePointConverted(fromLayerPoint: location))
     }
 
     @objc private func pinch(_ gesture: UIPinchGestureRecognizer) {
-        guard !demo else { return }
         switch gesture.state {
         case .began: pinchStart = configuration.zoom
         case .changed, .ended: zoom(to: gesture.scale * pinchStart, final: gesture.state == .ended)
@@ -400,6 +474,7 @@ final class SCCameraVC: UIViewController {
             self.configuration.zoom = zoom
             self.lensSelector.update(stops: self.capabilities.stops, zoom: zoom)
             self.zoomLabel.text = String(format: "%.1f×", zoom)
+            self.stage.setNeedsLayout()
             self.zoomLabel.isHidden = false
             self.hideZoom?.cancel()
             let hide = DispatchWorkItem { [weak self] in self?.zoomLabel.isHidden = true }
@@ -411,6 +486,11 @@ final class SCCameraVC: UIViewController {
     @objc private func toggleLevel() {
         guard motion.isDeviceMotionAvailable else { return }
         previewView.level.isHidden.toggle()
+        settings.levelEnabled = !previewView.level.isHidden
+        updateLevelControl()
+    }
+
+    func updateLevelControl() {
         levelButton.tintColor = previewView.level.isHidden ? .white : SCConstants.themeColor
         levelButton.accessibilityValue = previewView.level.isHidden ? "关闭" : "开启"
         updateMotion()
@@ -419,10 +499,11 @@ final class SCCameraVC: UIViewController {
     func updateMotion() {
         motion.stopDeviceMotionUpdates()
         previewView.level.clear()
-        guard !previewView.level.isHidden && visible && !demo && motion.isDeviceMotionAvailable else { return }
+        guard !previewView.level.isHidden && visible && ready && motion.isDeviceMotionAvailable else { return }
         motion.deviceMotionUpdateInterval = 1.0 / 20
         motion.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
-            guard let self, let gravity = motion?.gravity else { return }
+            guard let self, self.visible, self.ready, !self.previewView.level.isHidden,
+                  let gravity = motion?.gravity else { return }
             let x = gravity.x, y = gravity.y
             switch self.orientation {
             case .portraitUpsideDown: self.previewView.level.update(x: -x, y: -y)
@@ -477,7 +558,7 @@ final class SCCameraVC: UIViewController {
         guard countdown.text != String(seconds) else { return }
         countdown.isHidden = false
         countdown.text = String(seconds)
-        UISelectionFeedbackGenerator().selectionChanged()
+        if settings.countdownFeedback { UISelectionFeedbackGenerator().selectionChanged() }
         UIAccessibility.post(notification: .announcement, argument: countdown.text)
         if !UIAccessibility.isReduceMotionEnabled {
             countdown.transform = CGAffineTransform(scaleX: 1.24, y: 1.24)
@@ -489,7 +570,6 @@ final class SCCameraVC: UIViewController {
         guard ready, !busy, visible else { return }
         toolBar.showSlider(false)
         previewView.shutterFeedback()
-        if demo { openSample(aspect: finderAspect); return }
         busy = true
         let mode = settings.autoSaveMode
         let flash = SCFlashState(rawValue: settings.flashMode)?.avFlashMode ?? .auto

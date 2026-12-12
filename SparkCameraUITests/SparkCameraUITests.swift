@@ -12,49 +12,136 @@ final class SparkCameraUITests: XCTestCase {
 
     #if targetEnvironment(simulator)
     @MainActor
-    private func startCamera() -> XCUIApplication {
+    private func startHome() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-SparkCameraUITests"]
         app.launch()
-        XCTAssertTrue(app.buttons["快门"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["导入照片"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["拍摄选项"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["拍摄"].waitForExistence(timeout: 5))
         return app
     }
 
     @MainActor
-    func testGuideOrientationRecallAndFocusLock() {
-        let app = startCamera()
-        let grid = app.buttons["构图辅助线"]
-        grid.tap()
-        let spiral = app.cells["黄金螺旋"]
-        XCTAssertTrue(spiral.waitForExistence(timeout: 4))
-        spiral.tap()
-        app.buttons["切换方向"].tap()
-        record("Spiral")
-        app.buttons["完成构图"].tap()
-        XCTAssertEqual(grid.value as? String, "螺旋·左下")
-        grid.tap()
-        XCTAssertEqual(grid.value as? String, "关闭")
-        grid.tap()
-        XCTAssertEqual(grid.value as? String, "螺旋·左下")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.37)).press(forDuration: 0.7)
-        let unlock = app.buttons["解除锁定"]
-        XCTAssertTrue(unlock.waitForExistence(timeout: 3))
-        record("Focus")
-        unlock.tap()
-        XCTAssertFalse(unlock.exists)
-        grid.press(forDuration: 0.7)
-        app.cells["三分法"].tap()
-        record("Thirds")
-        app.buttons["完成构图"].tap()
-        XCTAssertEqual(grid.value as? String, "三分法")
+    func testUnavailableCameraKeepsImportAndHomeReachableAfterRotation() {
+        let app = startHome()
+        record("Home")
+        let guides = app.buttons["取景构图"]
+        let show = app.buttons["显示构图线"]
+        if show.exists {
+            show.tap()
+            XCTAssertTrue(app.buttons["隐藏构图线"].waitForExistence(timeout: 4))
+            record("HomeGuide")
+            app.buttons["隐藏构图线"].tap()
+            XCTAssertTrue(show.waitForExistence(timeout: 4))
+        }
+        XCTAssertTrue(guides.isHittable)
+        app.buttons["拍摄"].tap()
+        let home = app.buttons["返回首页"]
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        let library = app.buttons["导入照片"]
+        let shutter = app.buttons["快门"]
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for orientation: UIDeviceOrientation in [.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let ready = NSPredicate(format: "isHittable == YES AND isEnabled == YES")
+            wait(for: [expectation(for: ready, evaluatedWith: library),
+                       expectation(for: ready, evaluatedWith: home)], timeout: 6)
+            XCTAssertFalse(shutter.exists && shutter.isEnabled)
+            XCTAssertTrue(app.frame.contains(library.frame))
+            XCTAssertFalse(library.frame.intersects(home.frame))
+            record(orientation == .portrait ? "Camera" : "CameraRotated")
+        }
+        home.tap()
+        XCTAssertTrue(app.buttons["拍摄"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testGuideAndCameraSettingsMenu() {
+        let app = startHome()
+        let options = app.buttons["拍摄选项"]
+        for entry in ["操作指南", "相机设置"] {
+            options.tap()
+            let menu = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != '首页操作指南'", entry)).firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            menu.tap()
+            let done = app.buttons["关闭" + entry]
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            record(entry == "操作指南" ? "Guide" : "Settings")
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(options.waitForExistence(timeout: 5))
+        }
+        XCTAssertTrue(app.buttons["导入照片"].isHittable)
+    }
+
+    // Opt in only on a disposable simulator seeded with Studio.jpg via simctl addmedia.
+    // The app has no fixture loading path or test launch switch. All imports use PHPicker.
+    #if SPARK_TEST_PHOTOS
+    @MainActor
+    private func importFixture(_ home: XCUIApplication? = nil) -> XCUIApplication {
+        let app = home ?? startHome()
+        app.buttons["导入照片"].tap()
+        // Photo labels contain localized descriptions and dates. Locate a visible asset
+        // by the thumbnail geometry instead of relying on a particular system language.
+        XCTAssertTrue(app.buttons["拍摄"].waitForNonExistence(timeout: 8))
+        let deadline = Date().addingTimeInterval(15)
+        let gridItem = app.images["PXGGridLayout-Info"].firstMatch
+        var thumbnail: XCUIElement? = gridItem.waitForExistence(timeout: 4) ? gridItem : nil
+        while thumbnail == nil && Date() < deadline {
+            for type: XCUIElement.ElementType in [.image, .cell, .button] {
+                let candidates = app.descendants(matching: type).allElementsBoundByIndex
+                thumbnail = candidates.prefix(24).first { element in
+                    let rect = element.frame
+                    let side = min(rect.width, rect.height)
+                    return side >= 60 && side <= 340 && abs(rect.width - rect.height) < side * 0.15 &&
+                        element.isHittable
+                }
+                if thumbnail != nil { break }
+            }
+            if thumbnail == nil { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
+        }
+        guard let thumbnail else {
+            XCTFail("PHPicker did not show a photo. Seed an isolated simulator with Fixtures.xcassets/Studio.dataset/Studio.jpg.")
+            return app
+        }
+        thumbnail.tap()
+        XCTAssertTrue(app.cells["富士胶片"].waitForExistence(timeout: 15))
+        // Fail before any write, preset change or screenshot if the picker returned a different size.
+        let detail = app.buttons["导出设置"]
+        let fixture = expectation(for: NSPredicate(format: "value CONTAINS '1920 × 1254'"), evaluatedWith: detail)
+        wait(for: [fixture], timeout: 6)
+        return app
+    }
+
+    @MainActor
+    func testExportFormatSizeAndQuality() {
+        let app = importFixture()
+        let export = app.buttons["导出设置"]
+        export.tap()
+        let formats = app.segmentedControls["文件格式"]
+        XCTAssertTrue(formats.waitForExistence(timeout: 5))
+        let heif = formats.buttons["HEIF"]
+        let format = heif.exists && heif.isEnabled ? "HEIF" : "JPEG"
+        formats.buttons[format].tap()
+        app.segmentedControls["输出尺寸"].buttons["长边 2048"].tap()
+        app.segmentedControls["导出画质"].buttons["均衡"].tap()
+        let bytes = app.buttons["导出文件大小"]
+        bytes.tap()
+        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS '文件约'"), evaluatedWith: bytes)], timeout: 12)
+        record("Export")
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(formats.waitForNonExistence(timeout: 5))
+        let settings = export.value as? String ?? ""
+        XCTAssertTrue(settings.contains(format), settings)
+        XCTAssertTrue(settings.contains("均衡"), settings)
+        XCTAssertTrue(settings.contains("1920 × 1254"), "Export should not upscale the fixture.")
     }
 
     @MainActor
     func testFilterStrengthFineAdjustmentAndFullscreen() {
-        let app = startCamera()
-        app.buttons["快门"].tap()
+        let app = importFixture()
         let filter = app.cells["富士胶片"]
         XCTAssertTrue(filter.waitForExistence(timeout: 8))
         filter.tap()
@@ -85,18 +172,23 @@ final class SparkCameraUITests: XCTestCase {
 
     @MainActor
     func testReframeGuideUndoAndReset() {
-        let app = startCamera()
-        app.buttons["快门"].tap()
+        let app = importFixture()
         let crop = app.buttons["重新构图"]
         XCTAssertTrue(crop.waitForExistence(timeout: 8))
         app.cells["富士胶片"].tap()
         crop.tap()
         app.buttons["1:1"].tap()
         let selection = app.descendants(matching: .any)["裁切选区"].firstMatch
-        selection.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34)).tap()
+        selection.coordinate(withNormalizedOffset: CGVector(dx: 0.34, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["裁切居中"].isEnabled)
+        app.buttons["裁切居中"].tap()
+        XCTAssertFalse(app.buttons["裁切居中"].isEnabled)
         app.buttons["裁切辅助线"].tap()
         app.cells["黄金螺旋"].tap()
+        app.buttons["切换方向"].tap()
+        record("Spiral")
         app.buttons["完成构图"].tap()
+        XCTAssertEqual(app.buttons["裁切辅助线"].value as? String, "螺旋·左下")
         record("Reframe")
         app.buttons["完成裁切"].tap()
         XCTAssertTrue(crop.waitForExistence(timeout: 5))
@@ -119,8 +211,7 @@ final class SparkCameraUITests: XCTestCase {
 
     @MainActor
     func testCustomRecipeLifecycle() {
-        let app = startCamera()
-        app.buttons["快门"].tap()
+        let app = importFixture()
         let filter = app.cells["富士胶片"]
         XCTAssertTrue(filter.waitForExistence(timeout: 8))
         filter.tap()
@@ -130,19 +221,24 @@ final class SparkCameraUITests: XCTestCase {
         let confirm = app.alerts.buttons["保存"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertFalse(confirm.isEnabled)
-        field.typeText("F12")
+        // Only manage a uniquely named preset created by this test. Existing names
+        // are rejected by the editor before the save action can be used.
+        let name = String(Int.random(in: 1_000_000_000...9_999_999_999))
+        field.typeText(name)
+        XCTAssertTrue(confirm.isEnabled)
         confirm.tap()
-        let item = app.cells["F12"]
+        let item = app.cells[name]
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.press(forDuration: 0.8)
         app.buttons["重命名"].firstMatch.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("x")
+        field.typeText("7")
         confirm.tap()
-        let renamed = app.cells["F12x"]
+        let renamed = app.cells[name + "7"]
         XCTAssertTrue(renamed.waitForExistence(timeout: 5))
         renamed.press(forDuration: 0.8)
         app.buttons["删除预设"].firstMatch.tap()
+        XCTAssertTrue(app.alerts.staticTexts["删除「" + name + "7」？"].firstMatch.waitForExistence(timeout: 5))
         app.alerts.buttons["删除"].tap()
         XCTAssertTrue(item.waitForNonExistence(timeout: 4))
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 4))
@@ -150,54 +246,62 @@ final class SparkCameraUITests: XCTestCase {
     }
 
     @MainActor
-    func testGuideAndCameraSettingsMenu() {
-        let app = startCamera()
-        let options = app.buttons["拍摄选项"]
-        options.tap()
-        app.buttons["操作指南"].firstMatch.tap()
-        let done = app.buttons["关闭操作指南"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        record("Guide")
-        done.tap()
-        options.tap()
-        app.buttons["恢复自动测光与白平衡"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["快门"].isEnabled)
-    }
+    func testSaveDraftReopenAfterLaunchAndDeleteOnlyCreatedDraft() throws {
+        let app = startHome()
+        let drafts = app.buttons["本机草稿"]
+        let resume = app.buttons["继续编辑"]
+        XCTAssertTrue(drafts.waitForExistence(timeout: 5))
+        // Existing drafts are private. Only exercise deletion on an empty test installation.
+        try XCTSkipIf(resume.waitForExistence(timeout: 2) || (drafts.value as? String) != "0 份",
+                      "Requires an isolated simulator without existing drafts.")
+        _ = importFixture(app)
+        app.cells["富士胶片"].tap()
+        app.buttons["滤镜强度"].tap()
+        app.buttons["减小参数"].tap()
+        let slider = app.sliders["参数值"]
+        XCTAssertEqual(slider.value as? String, "99%")
+        app.buttons["更多操作"].tap()
+        app.buttons["存为草稿"].firstMatch.tap()
+        let home = app.buttons["返回首页"]
+        let ready = NSPredicate(format: "isEnabled == YES AND isHittable == YES")
+        wait(for: [expectation(for: ready, evaluatedWith: home)], timeout: 10)
+        home.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 8))
+        XCTAssertEqual(drafts.value as? String, "1 份")
+        record("HomeDraft")
 
-    @MainActor
-    func testTimerCanBeCancelled() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-SparkCameraUITests"]
+        app.terminate()
         app.launch()
-        let timer = app.buttons["延时拍摄"]
-        XCTAssertTrue(timer.waitForExistence(timeout: 12))
-        timer.tap()
-        app.buttons["10秒"].firstMatch.tap()
-        let shutter = app.buttons["快门"]
-        shutter.tap()
-        XCTAssertEqual(shutter.label, "取消倒计时")
-        XCTAssertFalse(app.buttons["导入照片"].isEnabled)
-        shutter.tap()
-        XCTAssertEqual(shutter.label, "试拍示例")
-        XCTAssertTrue(app.buttons["导入照片"].isEnabled)
-        timer.tap()
-        app.buttons["关闭"].firstMatch.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        let strength = app.buttons["滤镜强度"]
+        XCTAssertTrue(strength.waitForExistence(timeout: 8))
+        strength.tap()
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        XCTAssertEqual(slider.value as? String, "99%")
+        home.tap()
+        XCTAssertTrue(drafts.waitForExistence(timeout: 5))
+        XCTAssertEqual(drafts.value as? String, "1 份")
+        drafts.tap()
+        let cells = app.cells.matching(identifier: "草稿作品")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 5))
+        guard cells.count == 1 else {
+            XCTFail("Expected exactly one newly created draft. Leaving all drafts untouched.")
+            return
+        }
+        record("Drafts")
+        cells.firstMatch.swipeLeft()
+        let confirm = app.alerts.buttons["删除"].firstMatch
+        // A full swipe can present the confirmation immediately.
+        if !confirm.exists { app.buttons["删除"].firstMatch.tap() }
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(cells.firstMatch.waitForNonExistence(timeout: 5))
     }
 
-    // Opt in on a disposable simulator with photos-add access. Never write to a developer's library by default.
-    #if SPARK_TEST_PHOTOS
     @MainActor
     func testSaveInIsolatedLibrary() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-SparkCameraUITests"]
-        app.launch()
-        let shutter = app.buttons["快门"]
-        XCTAssertTrue(shutter.waitForExistence(timeout: 12))
-        shutter.tap()
+        let app = importFixture()
         let filter = app.cells["富士胶片"]
         XCTAssertTrue(filter.waitForExistence(timeout: 8))
         filter.tap()
@@ -210,27 +314,14 @@ final class SparkCameraUITests: XCTestCase {
         XCTAssertTrue(save.isEnabled)
         app.buttons["重做"].tap()
         XCTAssertFalse(save.isEnabled)
-        app.buttons["返回相机"].tap()
-        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+        app.buttons["返回首页"].tap()
+        XCTAssertTrue(app.buttons["导入照片"].waitForExistence(timeout: 5))
     }
-    #endif
-    #endif
 
     @MainActor
-    func testEditRotateUndoAndReturnToCamera() throws {
-        #if !targetEnvironment(simulator)
-        throw XCTSkip("Uses the simulator sample camera.")
-        #else
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-SparkCameraUITests"]
-        app.launch()
-        let shutter = app.buttons["快门"]
-        XCTAssertTrue(shutter.waitForExistence(timeout: 12))
-        XCTAssertTrue(app.buttons["导入照片"].isHittable)
-        record("Camera")
-        shutter.tap()
+    func testEditRotateUndoAndReturnHome() {
+        let app = importFixture()
+        defer { XCUIDevice.shared.orientation = .portrait }
         let brightness = app.buttons["亮度"]
         XCTAssertTrue(brightness.waitForExistence(timeout: 8))
         let filter = app.cells["富士胶片"]
@@ -277,10 +368,11 @@ final class SparkCameraUITests: XCTestCase {
         XCTAssertTrue(app.buttons["重做"].isEnabled)
         app.buttons["重做"].tap()
         app.buttons["还原原图"].tap()
-        app.buttons["返回相机"].tap()
-        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
-        XCUIDevice.shared.orientation = .portrait
-        wait(for: [expectation(for: hittable, evaluatedWith: shutter)], timeout: 5)
-        #endif
+        app.buttons["返回首页"].tap()
+        let library = app.buttons["导入照片"]
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        wait(for: [expectation(for: hittable, evaluatedWith: library)], timeout: 5)
     }
+    #endif
+    #endif
 }

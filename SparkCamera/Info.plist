@@ -2,10 +2,24 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>UIAppFonts</key>
+	<key>UIApplicationShortcutItems</key>
 	<array>
-		<string>ProFont-Bold.ttf</string>
-		<string>ProFont-regular.ttf</string>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>dzw.SparkCamera.shoot</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>拍摄</string>
+			<key>UIApplicationShortcutItemIconType</key>
+			<string>UIApplicationShortcutIconTypeCapturePhoto</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>dzw.SparkCamera.edit</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>导入照片</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>photo.on.rectangle</string>
+		</dict>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

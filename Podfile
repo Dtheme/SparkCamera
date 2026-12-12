@@ -3,8 +3,6 @@ inhibit_all_warnings!
 
 target 'SparkCamera' do
   use_frameworks!
-  pod 'SnapKit', '~> 5.0'
-  pod 'SwiftMessages'
   pod 'RealmSwift', '~> 10.45.0'
 
   target 'SparkCameraTests' do

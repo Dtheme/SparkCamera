@@ -9,14 +9,23 @@ final class SCCameraSettingsManager {
     // Earlier releases derived the schema from their version number, up to 100.
     private static let schemaVersion: UInt64 = 101
     let realm: Realm?
-    private let current: SCCameraSettings
+    private var current: SCCameraSettings
+    private(set) var resetGeneration = 0
+
+    // These preferences are independent of the Realm schema and remain available
+    // if the photo library or the preset database is temporarily inaccessible.
+    private enum Key {
+        static let mirrorFront = "camera.mirrorFront"
+        static let rememberLevel = "camera.rememberLevel"
+        static let levelEnabled = "camera.levelEnabled"
+        static let countdownFeedback = "camera.countdownFeedback"
+        static let maskAppSwitcher = "privacy.maskAppSwitcher"
+        static let shootingDefaults = [mirrorFront: true, rememberLevel: false,
+                                       levelEnabled: false, countdownFeedback: true]
+    }
+    private let preferences = UserDefaults.standard
 
     private static func configuration() throws -> Realm.Configuration {
-        #if DEBUG && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains("-SparkCameraUITests") {
-            return Realm.Configuration(inMemoryIdentifier: "SparkCameraUITests")
-        }
-        #endif
         let documents = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask,
                                                     appropriateFor: nil, create: true)
         return Realm.Configuration(
@@ -36,6 +45,8 @@ final class SCCameraSettingsManager {
     }
 
     private init() {
+        preferences.register(defaults: Key.shootingDefaults)
+        preferences.register(defaults: [Key.maskAppSwitcher: true])
         do {
             realm = try Realm(configuration: Self.configuration())
         } catch {
@@ -58,6 +69,39 @@ final class SCCameraSettingsManager {
         } catch {
             Self.logger.error("Unable to persist camera settings.")
         }
+    }
+
+    var mirrorFront: Bool {
+        get { preferences.bool(forKey: Key.mirrorFront) }
+        set { preferences.set(newValue, forKey: Key.mirrorFront) }
+    }
+
+    var rememberLevel: Bool {
+        get { preferences.bool(forKey: Key.rememberLevel) }
+        set { preferences.set(newValue, forKey: Key.rememberLevel) }
+    }
+
+    var levelEnabled: Bool {
+        get { preferences.bool(forKey: Key.levelEnabled) }
+        set { preferences.set(newValue, forKey: Key.levelEnabled) }
+    }
+
+    var countdownFeedback: Bool {
+        get { preferences.bool(forKey: Key.countdownFeedback) }
+        set { preferences.set(newValue, forKey: Key.countdownFeedback) }
+    }
+
+    var maskAppSwitcher: Bool {
+        get { preferences.bool(forKey: Key.maskAppSwitcher) }
+        set { preferences.set(newValue, forKey: Key.maskAppSwitcher) }
+    }
+
+    /// Replace only the camera record. Privacy settings, presets and drafts are separate.
+    func resetShootingSettings() {
+        current = .defaultSettings()
+        save()
+        for key in Key.shootingDefaults.keys { preferences.removeObject(forKey: key) }
+        resetGeneration &+= 1
     }
 
     func restoreAutomaticExposure() {

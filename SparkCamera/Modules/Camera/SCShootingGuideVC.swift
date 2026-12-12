@@ -1,13 +1,14 @@
 import UIKit
 
-extension SCCameraVC {
+extension UIViewController {
     func presentShootingGuide() {
         let instructions = SCShootingGuideVC(style: .insetGrouped)
-        guidePresented = true
-        instructions.onClose = { [weak self] in self?.guidePresented = false }
+        let camera = self as? SCCameraVC
+        camera?.guidePresented = true
+        instructions.onClose = { [weak camera] in camera?.guidePresented = false }
         let guide = UINavigationController(rootViewController: instructions)
-        guide.overrideUserInterfaceStyle = .dark
-        guide.view.tintColor = SCConstants.themeColor
+        if camera != nil { guide.overrideUserInterfaceStyle = .dark }
+        guide.view.tintColor = SCConstants.guideColor
         if let sheet = guide.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
@@ -25,6 +26,11 @@ private final class SCShootingGuideVC: UITableViewController {
     }
 
     private let sections = [
+        ("工作台", [
+            ("photo.on.rectangle", "导入照片", "选取相册中的照片即可开始编辑。长按桌面的 App 图标，也能直接导入或拍摄。"),
+            ("square.stack", "保留草稿", "编辑时点右上角的更多，选择存为草稿。草稿保留原片与调整参数，仅存放在这台设备上。"),
+            ("slider.horizontal.3", "导出选项", "点编辑页顶部的尺寸选择文件格式、长边和画质。保存和分享使用同一组设置。")
+        ]),
         ("取景", [
             ("grid", "选择构图", "点网格选择辅助线。选好后，点按可隐藏或显示，长按可更换构图。"),
             ("viewfinder", "对焦与锁定", "点按主体对焦和测光，长按锁定。点按锁定标记可恢复连续对焦，点按别处可以重新测光。"),
@@ -34,12 +40,12 @@ private final class SCShootingGuideVC: UITableViewController {
         ]),
         ("照片", [
             ("camera.aperture", "保留原片", "在取景页顶部选择手动保存、JPEG 或 RAW+。RAW+ 使用原生焦段，DNG 会保留完整画幅。"),
-            ("photo.on.rectangle", "导入与试用", "点左下角导入一张照片，长按打开示例。未授权使用相机时也可以编辑。"),
+            ("rectangle.expand.vertical", "分辨率", "支持多种分辨率时，点按工具栏内的像素数切换。最高分辨率只在本次使用相机时保留。"),
             ("crop", "重新构图", "点裁切图标选比例，拖动选区或轻点定位。切换滤镜会保留构图，点还原可同时复位裁切与色彩。"),
             ("camera.filters", "滤镜与强度", "再次点按选中的滤镜调节强度。单独修改的参数会保留，长按参数恢复预设值。"),
             ("rectangle.expand.vertical", "检查细节", "轻点照片切换全屏，长按看原图，双击或双指缩放。右上角可打开亮度直方图。"),
             ("chart.bar.fill", "检查曝光", "点按直方图标记接近纯黑和纯白的区域。蓝色表示暗部，红色表示高光。百分比为预览估算，标记不会写进照片。"),
-            ("square.and.arrow.up", "保存与分享", "调色后另存 JPEG。分享 JPEG 会移除位置等元数据，导出原始 DNG 则保留原文件。")
+            ("square.and.arrow.up", "保存与分享", "调色后另存 JPEG 或 HEIF。分享成片时移除位置等元数据，原始 DNG 保留原文件。")
         ])
     ]
 
@@ -67,7 +73,7 @@ private final class SCShootingGuideVC: UITableViewController {
         content.secondaryTextProperties.color = .secondaryLabel
         content.secondaryTextProperties.numberOfLines = 0
         content.image = UIImage(systemName: icon)
-        content.imageProperties.tintColor = SCConstants.themeColor
+        content.imageProperties.tintColor = SCConstants.guideColor
         content.textToSecondaryTextVerticalPadding = 5
         content.directionalLayoutMargins.top = 13
         content.directionalLayoutMargins.bottom = 13

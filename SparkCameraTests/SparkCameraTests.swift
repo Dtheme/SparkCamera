@@ -1,9 +1,24 @@
 import XCTest
+import UIKit
 import ImageIO
 import UniformTypeIdentifiers
 @testable import SparkCamera
 
+// Test-only data asset. Never fall back to the app's resource bundle.
+extension SCPhotoSource {
+    static func sample(aspect: CGFloat? = nil) throws -> SCPhotoSource {
+        let resources = Bundle(for: SparkCameraTests.self)
+        let asset = try XCTUnwrap(NSDataAsset(name: "Studio", bundle: resources))
+        return try SCPhotoSource(data: asset.data, aspect: aspect)
+    }
+}
+
 final class SparkCameraTests: XCTestCase {
+    func testFixtureIsOnlyInTheUnitTestBundle() throws {
+        XCTAssertNil(NSDataAsset(name: "Studio", bundle: Bundle(for: SCPhotoPreviewVC.self)))
+        XCTAssertEqual(try SCPhotoSource.sample().originalSize, CGSize(width: 1920, height: 1254))
+    }
+
     func testCanvasAndControlsStayInsideSafeAreaDuringResize() {
         for width in stride(from: 320, through: 1370, by: 17) {
             for height in stride(from: 360, through: 1370, by: 61) {

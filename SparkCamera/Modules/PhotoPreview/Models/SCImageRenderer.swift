@@ -94,7 +94,12 @@ enum SCImageRenderer {
     }
 
     static func jpeg(_ source: SCPhotoSource, parameters: Parameters, framing: SCFraming = SCFraming()) throws -> Data {
-        if parameters == Parameters(), source.isJPEG, !source.isCropped, framing.aspect == nil { return source.data }
+        try encode(source, parameters: parameters, framing: framing, options: SCExportOptions())
+    }
+
+    static func encode(_ source: SCPhotoSource, parameters: Parameters, framing: SCFraming,
+                       options: SCExportOptions) throws -> Data {
+        if options.canReuseOriginal(source, parameters: parameters, framing: framing) { return source.data }
         guard let input = CIImage(data: source.data, options: [.applyOrientationProperty: true]) else {
             throw SCError.error("无法解码原始照片。")
         }
@@ -105,12 +110,35 @@ enum SCImageRenderer {
         let origin = CGRect(x: input.extent.minX + crop.minX, y: input.extent.maxY - crop.maxY,
                             width: crop.width, height: crop.height)
         let base = input.cropped(to: origin).transformed(by: .init(translationX: -origin.minX, y: -origin.minY))
-        let output = render(base, parameters).settingProperties([kCGImagePropertyOrientation as String: 1])
-        let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
-        guard let data = context.jpegRepresentation(of: output, colorSpace: sRGB, options: [quality: 0.96]) else {
-            throw SCError.error("无法生成全尺寸照片，请释放一些存储空间后重试。")
+        // Resize the oriented crop before running spatial effects. Their radii are relative
+        // to output size, so a 2048px share never requires filtering the full 48MP image.
+        let size = options.size(for: crop.size)
+        let scaled: CIImage
+        if size == crop.size {
+            scaled = base
+        } else {
+            let sx = size.width / crop.width
+            let sy = size.height / crop.height
+            scaled = base.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [
+                kCIInputScaleKey: sy, kCIInputAspectRatioKey: sx / sy
+            ]).cropped(to: CGRect(origin: .zero, size: size))
         }
-        return data
+        let output = render(scaled, parameters).settingProperties([kCGImagePropertyOrientation as String: 1])
+        let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
+        let compression = [quality: options.compression]
+        switch options.format {
+        case .jpeg:
+            guard let data = context.jpegRepresentation(of: output, colorSpace: sRGB, options: compression) else {
+                throw SCError.error("无法生成 JPEG，请尝试缩小输出尺寸。")
+            }
+            return data
+        case .heif:
+            guard SCExportOptions.Format.supportsHEIF,
+                  let data = context.heifRepresentation(of: output, format: .RGBA8, colorSpace: sRGB, options: compression) else {
+                throw SCError.error("当前设备无法生成这张 HEIF 照片，请切换到 JPEG 后重试。")
+            }
+            return data
+        }
     }
 }
 

@@ -15,7 +15,14 @@ struct SCPhotoSource {
     let captureWarning: String?
     static let dng = UTType(filenameExtension: "dng") ?? .rawImage
 
+    // A picker may deliver the DNG itself rather than a JPEG paired with a negative.
+    var originalDNG: Data? { raw ?? (contentType == Self.dng ? data : nil) }
+
     var information: String {
+        if originalSize == .zero {
+            let bytes = ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)
+            return "\(format) · \(bytes)\n原始尺寸未知"
+        }
         let orientation = size.width == size.height ? "方形" : size.width > size.height ? "横向" : "竖向"
         let bytes = ByteCountFormatter.string(fromByteCount: Int64(data.count) + Int64(isRawOnly ? 0 : raw?.count ?? 0), countStyle: .file)
         var lines = ["\(format) · \(bytes)", "原始尺寸  \(Int(originalSize.width)) × \(Int(originalSize.height))"]
@@ -128,8 +135,7 @@ struct SCPhotoSource {
         return result as Data
     }
 
-    /// Camera ratios follow EXIF orientation. An explicit portrait ratio also lets the
-    /// landscape sample reproduce the exact crop of a portrait viewfinder.
+    /// Camera ratios follow EXIF orientation unless a portrait aspect is explicitly requested.
     static func crop(in size: CGSize, aspect: CGFloat?) -> CGRect {
         guard let aspect, aspect > 0, aspect.isFinite else { return CGRect(origin: .zero, size: size) }
         let ratio = aspect < 1 || size.width > size.height ? aspect : 1 / aspect
@@ -151,10 +157,5 @@ struct SCPhotoSource {
         }
         let pixels = CGSize(width: image.width, height: image.height)
         return image.cropping(to: Self.crop(in: pixels, aspect: aspect)) ?? image
-    }
-
-    static func sample(aspect: CGFloat? = nil) throws -> SCPhotoSource {
-        guard let data = NSDataAsset(name: "Studio")?.data else { throw SCError.error("无法载入示例照片。") }
-        return try SCPhotoSource(data: data, aspect: aspect)
     }
 }

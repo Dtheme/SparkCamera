@@ -4,29 +4,19 @@ PODS:
   - Realm/Headers (10.45.3)
   - RealmSwift (10.45.3):
     - Realm (= 10.45.3)
-  - SnapKit (5.7.1)
-  - SwiftMessages (10.0.1):
-    - SwiftMessages/App (= 10.0.1)
-  - SwiftMessages/App (10.0.1)
 
 DEPENDENCIES:
   - RealmSwift (~> 10.45.0)
-  - SnapKit (~> 5.0)
-  - SwiftMessages
 
 SPEC REPOS:
   trunk:
     - Realm
     - RealmSwift
-    - SnapKit
-    - SwiftMessages
 
 SPEC CHECKSUMS:
   Realm: b277b843c7505c1e30e3a70322a24a09283e62bb
   RealmSwift: f6690053e81733801e6619eb5b39993ab76f7050
-  SnapKit: d612e99e678a2d3b95bf60b0705ed0a35c03484a
-  SwiftMessages: 759b4a0bf5c3a116a0d7e8a34b098ba83c458625
 
-PODFILE CHECKSUM: 5516831db68dc0d97029755aa079ebc96bd3a1f3
+PODFILE CHECKSUM: ed031d373ca4a0d1b50d66797f1b656e70798234
 
 COCOAPODS: 1.16.2

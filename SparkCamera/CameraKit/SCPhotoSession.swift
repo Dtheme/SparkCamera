@@ -4,6 +4,8 @@ import UIKit
 /// Read Realm once on the main thread. Neither the session queue nor a capture delegate touches it.
 struct SCCameraConfiguration {
     var front = false
+    var mirrorFront = true
+    var maximizeResolution = false
     var zoom: CGFloat = 1
     var raw = false
     var exposure: Float = 0
@@ -23,8 +25,40 @@ struct SCCameraConfiguration {
     }
 }
 
+/// Direct JPEG capture only. Bayer RAW controls its own dimensions, and the
+/// 5712 × 4284 mode requires a deferred Photos proxy that cannot be edited here.
+struct SCPhotoResolution {
+    let standard: CMVideoDimensions
+    let maximum: CMVideoDimensions
+
+    init?(supported: [CMVideoDimensions], raw: Bool) {
+        guard !raw else { return nil }
+        let direct = supported.filter {
+            $0.width > 0 && $0.height > 0 &&
+                !(max($0.width, $0.height) == 5712 && min($0.width, $0.height) == 4284)
+        }
+        func pixels(_ size: CMVideoDimensions) -> Int64 { Int64(size.width) * Int64(size.height) }
+        guard let first = direct.min(by: { pixels($0) < pixels($1) }),
+              let last = direct.max(by: { pixels($0) < pixels($1) }),
+              pixels(last) > pixels(first), first.width <= last.width, first.height <= last.height else { return nil }
+        standard = first
+        maximum = last
+    }
+
+    func supportsMaximum(limit: CMVideoDimensions) -> Bool {
+        maximum.width <= limit.width && maximum.height <= limit.height
+    }
+
+    func request(maximize: Bool, limit: CMVideoDimensions) -> CMVideoDimensions? {
+        if maximize && supportsMaximum(limit: limit) { return maximum }
+        guard standard.width <= limit.width, standard.height <= limit.height else { return nil }
+        return standard
+    }
+}
+
 struct SCCameraCapabilities {
     var activeDevice: AVCaptureDevice?
+    var resolution: SCPhotoResolution?
     var stops: [CGFloat] = [1]
     var zoom: CGFloat = 1
     var flash = false
@@ -67,7 +101,12 @@ final class SCPhotoSession {
         let physical: [Lens]
 
         init(front: Bool) throws {
-            let device = try SCSession.captureDevice(type: front ? .frontCamera : .backCamera)
+            let types: [AVCaptureDevice.DeviceType] = front
+                ? [.builtInWideAngleCamera, .builtInTrueDepthCamera]
+                : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
+            guard let device = types.lazy.compactMap({
+                AVCaptureDevice.default($0, for: .video, position: front ? .front : .back)
+            }).first else { throw SCError.captureDeviceNotFound }
             let parts = device.constituentDevices
             let factors: [CGFloat] = [1] + device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
             if parts.count > 1, factors.count == parts.count,
@@ -165,7 +204,7 @@ final class SCPhotoSession {
             if session.isInterrupted { markInterrupted(); return }
             guard session.isRunning else { throw SCError.error("无法启动相机，请稍后再试。") }
             pendingStart = nil
-            publishCapabilities()
+            try publishCapabilities()
         } catch { fail(error) }
     }
 
@@ -185,33 +224,40 @@ final class SCPhotoSession {
         }
         let lens = group.lens(for: settings)
         let device = lens.device
-        if input?.device.uniqueID != device.uniqueID {
+        let previous = input.flatMap { session.inputs.contains($0) ? $0 : nil }
+        if previous?.device.uniqueID != device.uniqueID || output.connection(with: .video) == nil {
             let next = try AVCaptureDeviceInput(device: device)
             session.beginConfiguration()
-            defer { session.commitConfiguration() }
-            let previous = input
-            if let previous { session.removeInput(previous) }
-            guard session.canAddInput(next) else {
-                if let previous, session.canAddInput(previous) { session.addInput(previous) }
-                throw SCError.captureDeviceNotFound
+            defer {
+                // If rollback also fails, keep input nil so retry reinstalls the device.
+                if input == nil, let previous, session.canAddInput(previous) {
+                    session.addInput(previous)
+                    input = previous
+                }
+                session.commitConfiguration()
             }
+            input = nil
+            if let previous { session.removeInput(previous) }
+            guard session.canAddInput(next) else { throw SCError.captureDeviceNotFound }
             session.addInput(next)
             if !session.outputs.contains(output) {
                 guard session.canAddOutput(output) else {
                     session.removeInput(next)
-                    if let previous, session.canAddInput(previous) { session.addInput(previous) }
                     throw SCError.error("相机无法输出照片。")
                 }
                 session.addOutput(output)
             }
             if session.canSetSessionPreset(.photo) { session.sessionPreset = .photo }
             output.maxPhotoQualityPrioritization = .quality
-            if #available(iOS 16, *) {
-                if let largest = device.activeFormat.supportedMaxPhotoDimensions.max(by: {
-                    Int64($0.width) * Int64($0.height) < Int64($1.width) * Int64($1.height)
-                }) { output.maxPhotoDimensions = largest }
-            } else { output.isHighResolutionCaptureEnabled = true }
+            if #unavailable(iOS 16) { output.isHighResolutionCaptureEnabled = true }
             input = next
+        }
+        // Raising the output ceiling rebuilds the capture pipeline. Do this only on
+        // demand, then serve subsequent standard captures with a per-shot limit.
+        if #available(iOS 16, *), settings.maximizeResolution,
+           let sizes = photoResolution(for: device, raw: settings.raw),
+           !sizes.supportsMaximum(limit: output.maxPhotoDimensions) {
+            output.maxPhotoDimensions = sizes.maximum
         }
         let compatible = group.physical.filter { !settings.manual || $0.device.isExposureModeSupported(.custom) }
         stops = (compatible.isEmpty ? group.physical : compatible).map(\.nativeZoom)
@@ -265,11 +311,21 @@ final class SCPhotoSession {
         }
     }
 
-    private func publishCapabilities() {
-        guard let device = input?.device else { return }
+    @available(iOS 16, *)
+    private func photoResolution(for device: AVCaptureDevice, raw: Bool) -> SCPhotoResolution? {
+        guard output.availablePhotoCodecTypes.contains(.jpeg) else { return nil }
+        return SCPhotoResolution(supported: device.activeFormat.supportedMaxPhotoDimensions, raw: raw)
+    }
+
+    private func publishCapabilities() throws {
+        guard let input, session.inputs.contains(input), output.connection(with: .video) != nil else {
+            throw SCError.error("相机连接不可用，请重试。")
+        }
+        let device = input.device
         let format = device.activeFormat
         var caps = SCCameraCapabilities()
         caps.activeDevice = device
+        if #available(iOS 16, *) { caps.resolution = photoResolution(for: device, raw: config.raw) }
         caps.stops = stops
         caps.zoom = config.zoom
         caps.flash = device.hasFlash && device.isFlashAvailable && output.supportedFlashModes.contains(.on)
@@ -318,7 +374,7 @@ final class SCPhotoSession {
                 next.zoom = value
                 if final, self.cameras[next.front]?.lens(for: next).device.uniqueID != device.uniqueID {
                     try self.configure(next)
-                    self.publishCapabilities()
+                    try self.publishCapabilities()
                 } else {
                     try device.lockForConfiguration()
                     self.config.zoom = self.applyZoom(value, device: device, ramp: final)
@@ -385,7 +441,7 @@ final class SCPhotoSession {
             }
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = self.config.front
+                connection.isVideoMirrored = self.config.front && self.config.mirrorFront
             }
             guard self.output.availablePhotoCodecTypes.contains(.jpeg) else {
                 DispatchQueue.main.async { completion(.failure(SCError.error("当前镜头无法输出 JPEG，请切换镜头。"))) }
@@ -410,8 +466,15 @@ final class SCPhotoSession {
                 settings.photoQualityPrioritization = preserveExposure ? .speed : .quality
             }
             if self.output.supportedFlashModes.contains(flash) { settings.flashMode = flash }
-            if #available(iOS 16, *) { settings.maxPhotoDimensions = self.output.maxPhotoDimensions }
-            else { settings.isHighResolutionPhotoEnabled = true }
+            if #available(iOS 16, *) {
+                // Recheck the active format at shutter time. A lens change can invalidate the old menu.
+                if let device = self.input?.device,
+                   let sizes = self.photoResolution(for: device, raw: self.config.raw),
+                   let dimensions = sizes.request(maximize: self.config.maximizeResolution,
+                                                  limit: self.output.maxPhotoDimensions) {
+                    settings.maxPhotoDimensions = dimensions
+                }
+            } else { settings.isHighResolutionPhotoEnabled = true }
             let request = SCCaptureRequest(aspect: aspect, expectsRaw: settings.rawPhotoPixelFormatType != 0) { [weak self] result in
                 self?.queue.async { [weak self] in
                     self?.capture = nil

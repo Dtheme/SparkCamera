@@ -6,7 +6,6 @@ public enum SCFocusMode: Int { case auto, continuous, locked, manual }
 final class SCPreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
-    let sample = UIImageView()
     let guide = SCCompositionGuideView()
     let level = SCHorizontalIndicatorView()
     let focus = SCFocusBoxView(frame: CGRect(x: 0, y: 0, width: 70, height: 70))
@@ -48,12 +47,10 @@ final class SCPreviewView: UIView {
         layer.cornerCurve = .continuous
         backgroundColor = SCConstants.panel
         previewLayer.videoGravity = .resizeAspectFill
-        sample.contentMode = .scaleAspectFill
-        sample.clipsToBounds = true
         curtain.backgroundColor = .black
         curtain.alpha = 0
         level.isHidden = true
-        [sample, guide, level, focus, curtain].forEach {
+        [guide, level, focus, curtain].forEach {
             $0.isUserInteractionEnabled = false
             addSubview($0)
         }
@@ -62,7 +59,6 @@ final class SCPreviewView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        sample.frame = bounds
         guide.frame = bounds
         curtain.frame = bounds
         level.bounds = CGRect(x: 0, y: 0, width: min(190, bounds.width * 0.66), height: 92)

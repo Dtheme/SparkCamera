@@ -2,6 +2,8 @@ import UIKit
 
 /// 全局常量
 public enum SCConstants {
+    static let guideColor = UIColor { $0.userInterfaceStyle == .dark ?
+        UIColor(red: 0.49, green: 0.81, blue: 0.76, alpha: 1) : UIColor(red: 0.13, green: 0.41, blue: 0.42, alpha: 1) }
     static let background = UIColor(white: 0.035, alpha: 1)
     static let panel = UIColor(white: 0.105, alpha: 1)
     static let secondary = UIColor(white: 0.72, alpha: 1)

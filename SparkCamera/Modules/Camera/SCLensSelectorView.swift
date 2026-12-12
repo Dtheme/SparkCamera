@@ -5,6 +5,7 @@ final class SCLensSelectorView: UIStackView {
     private var stops = [CGFloat]()
     private var selected: Int?
     private var displayZoom: CGFloat?
+    private var zoom: CGFloat = 1
     private var buttons = [UIButton]()
     private let marker = UIView()
 
@@ -12,7 +13,9 @@ final class SCLensSelectorView: UIStackView {
         super.init(frame: frame)
         distribution = .fillEqually
         semanticContentAttribute = .forceLeftToRight
-        backgroundColor = .black.withAlphaComponent(0.66)
+        backgroundColor = UIColor { traits in
+            UIColor(white: 0, alpha: traits.accessibilityContrast == .high ? 0.95 : 0.72)
+        }
         layer.cornerRadius = 22
         marker.backgroundColor = SCConstants.themeColor
         marker.isUserInteractionEnabled = false
@@ -47,6 +50,7 @@ final class SCLensSelectorView: UIStackView {
             return
         }
         // A single camera still needs a way back to its native framing after pinching.
+        self.zoom = zoom
         let hide = stops.count == 1 && abs(zoom - first) < 0.01
         let wasVisible = !isHidden && window != nil
         if isHidden != hide { isHidden = hide }
@@ -55,14 +59,20 @@ final class SCLensSelectorView: UIStackView {
             selected = nil
             buttons.forEach { $0.removeFromSuperview() }
             buttons = stops.map { stop in
-                let button = UIButton(type: .system)
-                button.titleLabel?.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
+                // Custom titles update without the system crossfade on each pinch tick.
+                let button = UIButton(type: .custom)
+                button.isPointerInteractionEnabled = true
+                button.titleLabel?.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
+                    for: .monospacedDigitSystemFont(ofSize: 14, weight: .semibold), maximumPointSize: 18)
+                button.titleLabel?.adjustsFontForContentSizeCategory = true
                 button.titleLabel?.adjustsFontSizeToFitWidth = true
                 button.titleLabel?.minimumScaleFactor = 0.72
+                button.accessibilityIdentifier = "焦段 \(label(stop))×"
                 button.accessibilityLabel = "\(label(stop)) 倍"
                 button.onPress { [weak self] in
+                    guard let self, abs(self.zoom - stop) > 0.001 else { return }
                     UISelectionFeedbackGenerator().selectionChanged()
-                    self?.onSelect?(stop)
+                    self.onSelect?(stop)
                 }
                 addArrangedSubview(button)
                 return button
@@ -78,10 +88,12 @@ final class SCLensSelectorView: UIStackView {
             let current = index == active
             let number = label(current ? display : stops[index])
             button.setTitle(number + (current ? "×" : ""), for: .normal)
-            button.tintColor = current ? .black : .white
+            let color: UIColor = current ? .black : .white
+            button.setTitleColor(color, for: .normal)
+            button.setTitleColor(color.withAlphaComponent(0.55), for: .highlighted)
             button.accessibilityTraits = current ? [.button, .selected] : .button
             button.accessibilityValue = current ? "当前 \(number) 倍" : nil
-            button.accessibilityHint = current && display != stops[index] ? "点按回到原生焦段" : nil
+            button.accessibilityHint = current && display != stops[index] ? "点按回到 \(label(stops[index])) 倍" : nil
         }
         if wasVisible, let previous, previous != active {
             SCConstants.animate { self.positionMarker() }

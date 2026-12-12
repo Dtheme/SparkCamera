@@ -9,6 +9,9 @@ final class SCPhotoPreviewVC: UIViewController {
     private let histogram = SCLuminanceHistogram()
     private let header = UILabel()
     private let dimensions = UILabel()
+    private let exportButton = UIButton(type: .system)
+    private var options = SCExportOptions()
+    private lazy var export = SCExportSession(source)
     private let exitCanvas = UIButton.icon("arrow.down.right.and.arrow.up.left", "退出全屏")
     private let retry = UIButton(type: .system)
     private let notice = UILabel()
@@ -33,21 +36,36 @@ final class SCPhotoPreviewVC: UIViewController {
     private var shownFraming: SCFraming?
     private var sample: CGImage?
     private var history = SCEditHistory()
+    private var draftID: UUID?
+    private var draftEdit: SCEditHistory.Edit?
     private var selection = SCFilterParameter.presetTemplates
-    private var saved = [SCEditHistory.Edit.Output]()
+    private var saved = [SCExportOptions.Key]()
     private var busy = false
     private var loaded = false
     private var appeared = false
     private var autoSavePending: Bool { autoSave && !didStartAutoSave }
+    private var defaultKey: SCExportOptions.Key { SCExportOptions().key(source, SCEditHistory.Edit()) }
     private var currentSaved: Bool {
-        saved.contains(history.current.output) || (originalBackedUp && (previewFailed || (history.current.isOriginal && (!source.isCropped || source.isRawOnly))))
+        if previewFailed { return originalBackedUp || saved.contains(defaultKey) }
+        if saved.contains(options.key(source, history.current)) { return true }
+        return originalBackedUp && options.preservesCapture(source, history.current) && (!source.isCropped || source.isRawOnly)
     }
 
-    init(source: SCPhotoSource, capture: Bool, autoSave: Bool) {
+    init(source: SCPhotoSource, capture: Bool, autoSave: Bool, fromHome: Bool = false,
+         draft: (UUID, SCEditHistory.Edit)? = nil) {
         self.capture = capture
         self.source = source
         self.autoSave = autoSave
         super.init(nibName: nil, bundle: nil)
+        if fromHome {
+            close.accessibilityIdentifier = "返回首页"
+            close.accessibilityLabel = "返回首页"
+        }
+        if let draft {
+            draftID = draft.0
+            draftEdit = draft.1
+            history = SCEditHistory(startingWith: draft.1)
+        }
         modalPresentationStyle = .fullScreen
         modalTransitionStyle = .crossDissolve
     }
@@ -60,7 +78,7 @@ final class SCPhotoPreviewVC: UIViewController {
         super.viewDidLoad()
         stage.controlsHeight = 214
         stage.layoutContent = { [weak self] in self?.layoutContent() }
-        [photo, histogram, close, header, dimensions, reframe, more, activity, notice, retry].forEach(stage.canvas.addSubview)
+        [photo, histogram, close, header, dimensions, exportButton, reframe, more, activity, notice, retry].forEach(stage.canvas.addSubview)
         stage.addSubview(exitCanvas)
         exitCanvas.isHidden = true
         exitCanvas.backgroundColor = .black.withAlphaComponent(0.5)
@@ -82,6 +100,12 @@ final class SCPhotoPreviewVC: UIViewController {
         header.font = .systemFont(ofSize: 16, weight: .semibold)
         dimensions.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
         dimensions.textColor = SCConstants.secondary
+        exportButton.accessibilityIdentifier = "导出设置"
+        exportButton.accessibilityLabel = "导出设置"
+        exportButton.accessibilityHint = "选择保存和分享照片的格式、尺寸和画质"
+        exportButton.onPress { [weak self] in self?.presentExportOptions() }
+        exportButton.isHidden = true
+        dimensions.isAccessibilityElement = false
         for label in [header, dimensions] {
             label.textAlignment = .center
             label.adjustsFontSizeToFitWidth = true
@@ -95,7 +119,10 @@ final class SCPhotoPreviewVC: UIViewController {
         save.accessibilityIdentifier = "保存照片"
         close.onPress { [weak self] in self?.closeEditor() }
         save.onPress { [weak self] in self?.savePhoto() }
-        share.onPress { [weak self] in self?.sharePhoto() }
+        share.onPress { [weak self] in
+            guard let self else { return }
+            self.sharePhoto(raw: self.previewFailed)
+        }
         undo.onPress { [weak self] in self?.history.undo(); self?.refresh() }
         redo.onPress { [weak self] in self?.history.redo(); self?.refresh() }
         reframe.onPress { [weak self] in self?.presentReframe() }
@@ -181,6 +208,12 @@ final class SCPhotoPreviewVC: UIViewController {
 
     private func updateMenu() {
         var actions = [
+            UIAction(title: draftID == nil ? "存为草稿" : "更新草稿", image: UIImage(systemName: "square.stack")) { [weak self] _ in
+                self?.saveDraft()
+            },
+            UIAction(title: "导出设置", image: UIImage(systemName: "slider.horizontal.3")) { [weak self] _ in
+                self?.presentExportOptions()
+            },
             UIAction(title: "亮度直方图", image: UIImage(systemName: "chart.bar.fill"),
                      state: histogram.isHidden ? .off : .on) { [weak self] _ in
                 guard let self else { return }
@@ -190,7 +223,12 @@ final class SCPhotoPreviewVC: UIViewController {
             },
             UIAction(title: "照片信息", image: UIImage(systemName: "info.circle")) { [weak self] _ in
                 guard let self else { return }
-                let info = UIAlertController(title: "照片信息", message: self.source.information, preferredStyle: .alert)
+                let key = self.options.key(self.source, self.history.current)
+                var summary = "\(self.source.information)\n\n当前导出\n\(key.resolution) · \(key.format.title) · \(self.options.qualityTitle)"
+                if let data = self.export.cached(self.history.current, self.options) {
+                    summary += "\n文件约 " + ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)
+                }
+                let info = UIAlertController(title: "照片信息", message: summary, preferredStyle: .alert)
                 info.addAction(UIAlertAction(title: "好", style: .default))
                 self.present(info, animated: true)
             },
@@ -198,17 +236,34 @@ final class SCPhotoPreviewVC: UIViewController {
                 self?.namePreset()
             }
         ]
-        if capture && !source.isRawOnly && !originalBackedUp && (source.isCropped || !saved.contains(SCEditHistory.Edit().output)) {
+        // Reopened camera drafts still own the full sensor frame outside the capture crop.
+        if (capture || (draftID != nil && source.isCropped)) && !source.isRawOnly &&
+            !originalBackedUp && (source.isCropped || !saved.contains(defaultKey)) {
             actions.append(UIAction(title: "保留未裁切原片", image: UIImage(systemName: "photo.badge.plus")) { [weak self] _ in
                 self?.savePhoto(backup: true)
             })
         }
-        if source.raw != nil {
+        if source.originalDNG != nil {
             actions.append(UIAction(title: "导出原始 DNG", image: UIImage(systemName: "doc")) { [weak self] _ in
                 self?.sharePhoto(raw: true)
             })
         }
         more.menu = UIMenu(children: actions)
+    }
+
+    private func presentExportOptions() {
+        guard loaded, !busy else { return }
+        history.endDrag()
+        let settings = SCExportOptionsVC(session: export, edit: history.current, options: options) { [weak self] options in
+            self?.options = options
+            self?.refresh(render: false)
+        }
+        let nav = UINavigationController(rootViewController: settings)
+        nav.overrideUserInterfaceStyle = .dark
+        nav.navigationBar.tintColor = SCConstants.themeColor
+        nav.modalPresentationStyle = .formSheet
+        nav.sheetPresentationController?.prefersGrabberVisible = true
+        present(nav, animated: true)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -220,6 +275,7 @@ final class SCPhotoPreviewVC: UIViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        export.clear()
         SCImageRenderer.context.clearCaches()
     }
 
@@ -233,6 +289,7 @@ final class SCPhotoPreviewVC: UIViewController {
         let textWidth = max(0, canvas.width - margin - 100)
         header.frame = CGRect(x: margin, y: 5, width: textWidth, height: 22)
         dimensions.frame = CGRect(x: margin, y: 27, width: textWidth, height: 18)
+        exportButton.frame = CGRect(x: margin, y: 2, width: textWidth, height: 48)
         let viewport = CGRect(x: 0, y: 54, width: canvas.width, height: max(0, canvas.height - 58))
         let full = stage.canvas.frame.union(stage.controls.frame)
         photo.frame = immersive ? full : viewport
@@ -384,10 +441,13 @@ final class SCPhotoPreviewVC: UIViewController {
             slider.isHidden = true
         }
         header.text = edit.title
-        let size = edit.framing.rect(in: source.size).size
         reframe.tintColor = edit.framing.aspect == nil ? .white : SCConstants.themeColor
         reframe.accessibilityValue = edit.framing.aspect == nil ? "原比例" : "已裁切"
-        dimensions.text = "\(Int(size.width)) × \(Int(size.height))   \(edit.isOriginal ? source.format : "JPEG")"
+        let key = options.key(source, edit)
+        let type = source.raw != nil && options.preservesCapture(source, edit) ? source.format : options.format.title
+        dimensions.text = "\(key.resolution) · \(type) ﹀"
+        dimensions.textColor = options == SCExportOptions() ? SCConstants.secondary : SCConstants.themeColor
+        exportButton.accessibilityValue = "\(key.resolution) · \(options.format.title) · \(options.qualityTitle)"
         filters.select(name: edit.name, strength: edit.strength, scroll: render)
         parameters.refresh(selected: selection, edit: edit, strengthMode: strengthMode)
         if strengthMode { slider.configure(.presetTemplates, value: Float(edit.strength), reference: 100) }
@@ -402,29 +462,115 @@ final class SCPhotoPreviewVC: UIViewController {
         close.isEnabled = !busy && !autoSavePending && (!capture || loaded || previewFailed)
         retry.isEnabled = !busy
         more.isEnabled = ready
+        exportButton.isHidden = !loaded
+        exportButton.isEnabled = ready
         reframe.isEnabled = ready
         filters.isUserInteractionEnabled = ready
         parameters.isUserInteractionEnabled = ready
         slider.isUserInteractionEnabled = ready
-        share.isEnabled = ready
+        let recover = previewFailed && !busy && !autoSavePending
+        share.isEnabled = ready || (recover && source.originalDNG != nil)
+        share.accessibilityLabel = previewFailed && source.originalDNG != nil ? "导出原始 DNG" : "分享照片"
         undo.isEnabled = ready && history.canUndo
         redo.isEnabled = ready && history.canRedo
         reset.isEnabled = ready && !history.current.isOriginal
-        save.isEnabled = (ready || (previewFailed && capture && !busy && !autoSavePending)) && !currentSaved
+        save.isEnabled = (ready || (recover && (capture || draftID != nil))) && !currentSaved
         save.alpha = save.isEnabled ? 1 : 0.55
         save.setTitle(busy ? "处理中…" : currentSaved ? "已保存" : previewFailed ? "保留原片" : "保存", for: .normal)
     }
 
+    private func addDraftAction(to alert: UIAlertController, leave: Bool) {
+        guard draftEdit != history.current else { return }
+        let title = (draftID == nil ? "存为草稿" : "更新草稿") + (leave ? "并返回" : "")
+        alert.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+            self?.saveDraft(leave: leave)
+        })
+    }
+
+    private func saveDraft(leave: Bool = false) {
+        // The store can use its own thumbnail or a DNG placeholder even if preview failed.
+        guard !busy else { return }
+        history.endDrag()
+        let edit = history.current
+        busy = true
+        updateActions()
+        let task = SCPhotoLibrary.SaveTask()
+        SCDraftStore.shared.save(id: draftID, source: source, edit: edit) { [weak self] result in
+            task.end()
+            guard let self else { return }
+            self.busy = false
+            switch result {
+            case .success(let id):
+                self.draftID = id
+                self.draftEdit = edit
+                self.updateMenu()
+                if leave { self.dismiss(animated: !UIAccessibility.isReduceMotionEnabled) }
+                else { self.announce("已保存到本机草稿") }
+            case .failure(let error):
+                self.showProblem(error, title: "草稿未保存")
+            }
+            self.updateActions()
+        }
+    }
+
     private func closeEditor() {
         guard !busy else { return }
+        history.endDrag()
         let animate = !UIAccessibility.isReduceMotionEnabled
-        let unsavedCapture = capture && saved.isEmpty && !originalBackedUp
-        guard unsavedCapture || (!history.current.isOriginal && !currentSaved) else {
+        let state = SCExitState(capture: capture, backedUp: originalBackedUp, draft: draftEdit,
+                                current: history.current, saved: saved, original: defaultKey)
+        func atRiskOriginal(including next: SCExportOptions.Key? = nil) -> String? {
+            guard state.needsOriginal(including: next) else { return nil }
+            return source.originalDNG == nil ? "原片" : "原始 DNG"
+        }
+        if draftEdit == history.current {
             dismiss(animated: animate)
             return
         }
+        if state.needsDraftUpdate && (currentSaved || state.exported) {
+            let alert = UIAlertController(title: "更新本机草稿？",
+                                          message: "成片已保存到相册。更新草稿后，下次可以继续调整这次的编辑参数。", preferredStyle: .alert)
+            addDraftAction(to: alert, leave: true)
+            alert.addAction(UIAlertAction(title: "继续编辑", style: .cancel))
+            alert.addAction(UIAlertAction(title: "保留旧草稿", style: .destructive) { [weak self] _ in self?.dismiss(animated: animate) })
+            present(alert, animated: true)
+            return
+        }
+        let unsavedCapture = state.needsOriginal() && saved.isEmpty
+        let unsavedEdit = state.needsDraftUpdate || (!history.current.isOriginal && !currentSaved && !state.exported)
+        if !unsavedCapture && !unsavedEdit {
+            guard let original = atRiskOriginal() else {
+                dismiss(animated: animate)
+                return
+            }
+            let alert = UIAlertController(title: "保留\(original)？",
+                                          message: "成片已保存。放弃原片后将无法找回\(original)。", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "保留原片并返回", style: .default) { [weak self] _ in
+                self?.savePhoto(backup: true, returnToCamera: true)
+            })
+            addDraftAction(to: alert, leave: true)
+            alert.addAction(UIAlertAction(title: "继续编辑", style: .cancel))
+            alert.addAction(UIAlertAction(title: "放弃原片", style: .destructive) { [weak self] _ in self?.dismiss(animated: animate) })
+            present(alert, animated: true)
+            return
+        }
+
+        // Explain both outcomes before saving so leaving never prompts a second time.
+        let message: String?
+        if !previewFailed, let original = atRiskOriginal(including: options.key(source, history.current)) {
+            message = "直接保存仅保留成片。选择存为草稿可同时保留\(original)和调整。"
+        } else if state.needsDraftUpdate {
+            message = "更新草稿可保留本次调整。保存到相册只导出成片，草稿仍为上次的版本。"
+        } else if unsavedCapture {
+            message = "放弃后将无法找回这张照片。"
+        } else if let original = atRiskOriginal() {
+            message = "放弃调整也会丢失尚未保存的\(original)。"
+        } else {
+            message = nil
+        }
         let alert = UIAlertController(title: unsavedCapture ? "照片尚未保存" : "放弃未保存的调整？",
-                                      message: unsavedCapture ? "放弃后将无法找回这张照片。" : nil, preferredStyle: .alert)
+                                      message: message, preferredStyle: .alert)
+        addDraftAction(to: alert, leave: true)
         alert.addAction(UIAlertAction(title: "保存并返回", style: .default) { [weak self] _ in self?.savePhoto(returnToCamera: true) })
         alert.addAction(UIAlertAction(title: "继续编辑", style: .cancel))
         alert.addAction(UIAlertAction(title: "放弃", style: .destructive) { [weak self] _ in self?.dismiss(animated: animate) })
@@ -435,43 +581,71 @@ final class SCPhotoPreviewVC: UIViewController {
         guard !busy, automatic || backup || !currentSaved else { return }
         let preserveOriginal = backup || (previewFailed && !automatic)
         let edit = automatic ? SCEditHistory.Edit() : history.current
+        let settings = automatic ? SCExportOptions() : options
         busy = true
         updateActions()
         let completion: SCPhotoLibrary.Completion = { [weak self] result in
             guard let self else { return }
             self.busy = false
             switch result {
-            case .success:
+            case .success(let bytes):
                 if preserveOriginal {
                     self.originalBackedUp = true
                     self.announce("已将未裁切原片保存到相册")
                 } else {
-                    self.saved.append(edit.output)
-                    UIAccessibility.post(notification: .announcement, argument: "已保存到相册")
+                    self.saved.append(settings.key(self.source, edit))
+                    if automatic {
+                        UIAccessibility.post(notification: .announcement, argument: "已保存到相册")
+                    } else {
+                        let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+                        self.announce("已保存到相册 · \(size)")
+                    }
                 }
                 self.updateMenu()
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 if returnToCamera { self.dismiss(animated: !UIAccessibility.isReduceMotionEnabled) }
-            case .failure(let error): self.showProblem(error, title: "未能保存照片")
+            case .failure(let error):
+                self.showSaveFailure(error, leave: returnToCamera)
             }
             self.updateActions()
         }
-        if preserveOriginal { SCPhotoLibrary.saveOriginal(source, completion: completion) }
-        else { SCPhotoLibrary.save(source, edit: edit, completion: completion) }
+        SCPhotoLibrary.save(export, edit: preserveOriginal ? nil : edit, options: settings, completion: completion)
+    }
+
+    private func showSaveFailure(_ error: Error, leave: Bool) {
+        let alert = UIAlertController(title: "照片尚未写入相册", message: error.localizedDescription, preferredStyle: .alert)
+        if case SCError.photoAccess = error {
+            alert.addAction(UIAlertAction(title: "前往设置", style: .default) { _ in
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            })
+        }
+        addDraftAction(to: alert, leave: leave)
+        if source.originalDNG != nil {
+            alert.addAction(UIAlertAction(title: "导出原始 DNG", style: .default) { [weak self] _ in self?.sharePhoto(raw: true) })
+        }
+        if loaded {
+            alert.addAction(UIAlertAction(title: "分享副本", style: .default) { [weak self] _ in self?.sharePhoto() })
+        }
+        alert.addAction(UIAlertAction(title: "稍后再试", style: .cancel))
+        present(alert, animated: true)
     }
 
     private func sharePhoto(raw: Bool = false) {
-        guard loaded, !busy else { return }
+        guard !busy, raw ? source.originalDNG != nil : loaded else { return }
         busy = true
         updateActions()
         let edit = history.current
-        SCImageRenderer.exportQueue.async { [weak self, source] in
+        SCImageRenderer.exportQueue.async { [weak self, source, export, options] in
             let result = Result { () throws -> URL in
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-                    .appendingPathExtension(raw ? "dng" : "jpg")
+                    .appendingPathExtension(raw ? "dng" : options.format.fileExtension)
                 let data: Data
-                if raw, let rawData = source.raw { data = rawData }
-                else { data = try source.jpegForSharing(SCImageRenderer.jpeg(source, parameters: edit.parameters, framing: edit.framing)) }
+                if raw {
+                    guard let original = source.originalDNG else { throw SCError.error("原始 DNG 不可用。") }
+                    data = original
+                } else {
+                    data = try autoreleasepool { try export.shareData(edit, options) }
+                }
                 try data.write(to: url, options: .atomic)
                 return url
             }

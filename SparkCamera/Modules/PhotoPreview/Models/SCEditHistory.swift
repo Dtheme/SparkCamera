@@ -47,7 +47,9 @@ struct SCEditHistory {
         var modified: Set<SCFilterParameter> { overrides }
     }
 
-    private(set) var current = Edit()
+    init(startingWith edit: Edit = Edit()) { current = edit }
+
+    private(set) var current: Edit
     private var past = [Edit]()
     private var future = [Edit]()
     private var beforeDrag: Edit?
