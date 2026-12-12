@@ -3,20 +3,48 @@ import Foundation
 /// Store one snapshot per gesture, including the reset baseline of the chosen preset.
 struct SCEditHistory {
     struct Edit: Equatable {
+        static let neutral = SCFilterTemplate.templates[0].toParameters()
         var name = "原图"
-        var baseline = SCFilterTemplate.templates[0].toParameters()
-        var values = SCFilterTemplate.templates[0].toParameters()
+        var recipe = neutral
+        var strength = 100
+        var baseline = neutral
+        var values = neutral
+        var overrides = Set<SCFilterParameter>()
+        var canBlend: Bool { recipe != Self.neutral }
+        var framing = SCFraming()
+        var isOriginal: Bool { values == Self.neutral && framing.aspect == nil }
 
-        var isOriginal: Bool { values == SCFilterTemplate.templates[0].toParameters() }
+        /// Different recipes that produce identical pixels count as the same save.
+        struct Output: Equatable {
+            let values: [String: Float]
+            let framing: SCFraming
+        }
+        var output: Output { Output(values: values, framing: framing) }
+
+        var title: String {
+            if !canBlend {
+                if values != Self.neutral { return "手动调整" }
+                return isOriginal ? "原图" : "重新构图"
+            }
+            return strength == 100 ? name : "\(name)  \(strength)%"
+        }
+
+        /// Blend only the recipe. A deliberate manual override remains unchanged.
+        mutating func blend(to percent: Int) {
+            guard canBlend else { return }
+            strength = min(100, max(0, percent))
+            let mix = Float(strength) / 100
+            for parameter in SCFilterParameter.allCases {
+                guard let key = parameter.key, let full = recipe[key], let original = Self.neutral[key] else { continue }
+                let adjusted = strength == 100 ? full : original + (full - original) * mix
+                if !overrides.contains(parameter) { values[key] = adjusted }
+                baseline[key] = adjusted
+            }
+        }
         var parameters: SCFilterTemplate.FilterParameters {
             SCFilterTemplate.customTemplate(name: name, parameters: values).parameters
         }
-        var modified: Set<SCFilterParameter> {
-            Set(SCFilterParameter.allCases.filter { parameter in
-                guard let key = parameter.key else { return false }
-                return abs((values[key] ?? 0) - (baseline[key] ?? 0)) > 0.0001
-            })
-        }
+        var modified: Set<SCFilterParameter> { overrides }
     }
 
     private(set) var current = Edit()
@@ -26,7 +54,24 @@ struct SCEditHistory {
     var canUndo: Bool { !past.isEmpty }
     var canRedo: Bool { !future.isEmpty }
 
-    mutating func beginDrag() { beforeDrag = current }
+    mutating func beginDrag() {
+        if beforeDrag == nil { beforeDrag = current }
+    }
+
+    mutating func setStrength(_ value: Float) {
+        guard value.isFinite else { return }
+        let previous = current
+        current.blend(to: Int(min(100, max(0, value)).rounded()))
+        if beforeDrag == nil { record(previous) }
+    }
+
+    /// Updating a saved recipe's name must also update existing undo and redo snapshots.
+    mutating func rename(_ name: String, to replacement: String) {
+        endDrag()
+        for index in past.indices where past[index].name == name { past[index].name = replacement }
+        for index in future.indices where future[index].name == name { future[index].name = replacement }
+        if current.name == name { current.name = replacement }
+    }
     mutating func endDrag() {
         guard let beforeDrag else { return }
         self.beforeDrag = nil
@@ -37,7 +82,21 @@ struct SCEditHistory {
         endDrag()
         let previous = current
         let values = template.toParameters()
-        current = Edit(name: template.name, baseline: values, values: values)
+        current = Edit(name: template.name, recipe: values, baseline: values, values: values, framing: previous.framing)
+        record(previous)
+    }
+
+    mutating func restore() {
+        endDrag()
+        let previous = current
+        current = Edit()
+        record(previous)
+    }
+
+    mutating func reframe(_ framing: SCFraming) {
+        endDrag()
+        let previous = current
+        current.framing = framing
         record(previous)
     }
 
@@ -49,6 +108,11 @@ struct SCEditHistory {
             current.values[key] = parameter.uiToEngine(min(parameter.maxValue, max(parameter.minValue, uiValue)))
         } else {
             current.values[key] = current.baseline[key]
+        }
+        if current.values[key] == current.baseline[key] {
+            current.overrides.remove(parameter)
+        } else {
+            current.overrides.insert(parameter)
         }
         if beforeDrag == nil { record(previous) }
     }

@@ -9,7 +9,16 @@ final class SCPhotoPreviewVC: UIViewController {
     private let histogram = SCLuminanceHistogram()
     private let header = UILabel()
     private let dimensions = UILabel()
+    private let exitCanvas = UIButton.icon("arrow.down.right.and.arrow.up.left", "退出全屏")
+    private let retry = UIButton(type: .system)
+    private let notice = UILabel()
+    private var strengthMode = false
+    private var immersive = false
+    private var previewFailed = false
+    private var originalBackedUp = false
+    private var noticeDismissal: DispatchWorkItem?
     private let close = UIButton.icon("xmark", "返回相机")
+    private let reframe = UIButton.icon("crop", "重新构图")
     private let more = UIButton.icon("ellipsis.circle", "更多操作")
     private let share = UIButton.icon("square.and.arrow.up", "分享照片")
     private let undo = UIButton.icon("arrow.uturn.backward", "撤销")
@@ -20,15 +29,19 @@ final class SCPhotoPreviewVC: UIViewController {
     private let slider = SCParameterEditorView()
     private let filters = SCFilterOptionView()
     private let activity = UIActivityIndicatorView(style: .medium)
+    private var basePreview: CGImage?
+    private var shownFraming: SCFraming?
     private var sample: CGImage?
     private var history = SCEditHistory()
     private var selection = SCFilterParameter.presetTemplates
-    private var saved = [[String: Float]]()
+    private var saved = [SCEditHistory.Edit.Output]()
     private var busy = false
     private var loaded = false
     private var appeared = false
     private var autoSavePending: Bool { autoSave && !didStartAutoSave }
-    private var currentSaved: Bool { saved.contains(history.current.values) }
+    private var currentSaved: Bool {
+        saved.contains(history.current.output) || (originalBackedUp && (previewFailed || (history.current.isOriginal && (!source.isCropped || source.isRawOnly))))
+    }
 
     init(source: SCPhotoSource, capture: Bool, autoSave: Bool) {
         self.capture = capture
@@ -47,7 +60,24 @@ final class SCPhotoPreviewVC: UIViewController {
         super.viewDidLoad()
         stage.controlsHeight = 214
         stage.layoutContent = { [weak self] in self?.layoutContent() }
-        [photo, histogram, close, header, dimensions, more, activity].forEach(stage.canvas.addSubview)
+        [photo, histogram, close, header, dimensions, reframe, more, activity, notice, retry].forEach(stage.canvas.addSubview)
+        stage.addSubview(exitCanvas)
+        exitCanvas.isHidden = true
+        exitCanvas.backgroundColor = .black.withAlphaComponent(0.5)
+        exitCanvas.layer.cornerRadius = 22
+        exitCanvas.onPress { [weak self] in self?.toggleCanvas() }
+        retry.tintColor = SCConstants.themeColor
+        retry.titleLabel?.numberOfLines = 0
+        retry.titleLabel?.textAlignment = .center
+        retry.isHidden = true
+        retry.onPress { [weak self] in self?.loadPreview() }
+        notice.font = .systemFont(ofSize: 13, weight: .medium)
+        notice.layer.cornerRadius = 12
+        notice.backgroundColor = .black.withAlphaComponent(0.8)
+        notice.clipsToBounds = true
+        notice.textAlignment = .center
+        notice.numberOfLines = 0
+        notice.isHidden = true
         [parameters, slider, filters, undo, redo, reset, share, save].forEach(stage.controls.addSubview)
         header.font = .systemFont(ofSize: 16, weight: .semibold)
         dimensions.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
@@ -68,8 +98,16 @@ final class SCPhotoPreviewVC: UIViewController {
         share.onPress { [weak self] in self?.sharePhoto() }
         undo.onPress { [weak self] in self?.history.undo(); self?.refresh() }
         redo.onPress { [weak self] in self?.history.redo(); self?.refresh() }
-        reset.onPress { [weak self] in self?.select(SCFilterTemplate.templates[0]) }
-        filters.onSelect = { [weak self] in self?.select($0) }
+        reframe.onPress { [weak self] in self?.presentReframe() }
+        reset.onPress { [weak self] in self?.history.restore(); self?.refresh() }
+        filters.onSelect = { [weak self] template in
+            guard let self else { return }
+            if template.name == self.history.current.name, self.history.current.canBlend {
+                self.choose(.presetTemplates, strength: true)
+            } else { self.select(template) }
+        }
+        filters.manage = { [weak self] name, delete in self?.managePreset(name: name, delete: delete) }
+        parameters.onStrength = { [weak self] in self?.choose(.presetTemplates, strength: true) }
         parameters.onSelect = { [weak self] in self?.choose($0) }
         parameters.onReset = { [weak self] parameter in
             guard let self else { return }
@@ -78,26 +116,39 @@ final class SCPhotoPreviewVC: UIViewController {
         }
         slider.reset.onPress { [weak self] in
             guard let self else { return }
-            self.history.change(self.selection, uiValue: nil)
+            if self.strengthMode { self.history.setStrength(100) }
+            else { self.history.change(self.selection, uiValue: nil) }
             self.refresh()
         }
         slider.slider.addTarget(self, action: #selector(beginAdjustment), for: .touchDown)
         slider.slider.addTarget(self, action: #selector(endAdjustment), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         slider.onChange = { [weak self] value in
             guard let self else { return }
-            self.history.change(self.selection, uiValue: value)
+            if self.strengthMode {
+                self.history.setStrength(value)
+                self.header.text = self.history.current.title
+            } else { self.history.change(self.selection, uiValue: value) }
             self.photo.apply(self.history.current)
             if self.slider.slider.isTracking { self.updateActions() }
             else { self.refresh(render: false) }
         }
+        photo.onToggleCanvas = { [weak self] in self?.toggleCanvas() }
         photo.onCompare = { [weak self] comparing in
             guard let self else { return }
-            self.header.text = comparing ? "原图对比" : self.history.current.name
+            self.header.text = comparing ? "原图对比" : self.history.current.title
+            self.exitCanvas.accessibilityValue = comparing ? "原图对比" : nil
             self.header.textColor = comparing ? SCConstants.themeColor : .white
         }
         photo.onRenderError = { [weak self] in self?.showProblem(SCError.error("请还原参数后重试。"), title: "无法预览") }
+        histogram.onMask = { [weak self] mask in self?.photo.setWarning(mask) }
+        histogram.onPress { [weak self] in
+            guard let self else { return }
+            self.histogram.isSelected.toggle()
+            self.histogram.update(self.photo.displayedImage)
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
         photo.onDisplay = { [weak self] image in
-            guard let self, !self.histogram.isHidden else { return }
+            guard let self, !self.immersive, !self.histogram.isHidden else { return }
             self.histogram.update(image)
         }
         more.showsMenuAsPrimaryAction = true
@@ -106,6 +157,26 @@ final class SCPhotoPreviewVC: UIViewController {
         updateActions()
         activity.startAnimating()
         loadPreview()
+    }
+
+    private func toggleCanvas() {
+        guard loaded, !busy else { return }
+        immersive.toggle()
+        photo.setComparison(false)
+        if immersive { stage.insertSubview(photo, belowSubview: exitCanvas) }
+        else { stage.canvas.insertSubview(photo, at: 0) }
+        exitCanvas.isHidden = !immersive
+        if !histogram.isHidden { histogram.update(immersive ? nil : photo.displayedImage) }
+        stage.canvas.isHidden = immersive
+        stage.controls.isHidden = immersive
+        stage.setNeedsLayout()
+        stage.layoutIfNeeded()
+        UIAccessibility.post(notification: .layoutChanged, argument: immersive ? exitCanvas : close)
+    }
+
+    override func accessibilityPerformEscape() -> Bool {
+        if immersive { toggleCanvas() } else { closeEditor() }
+        return true
     }
 
     private func updateMenu() {
@@ -127,6 +198,11 @@ final class SCPhotoPreviewVC: UIViewController {
                 self?.namePreset()
             }
         ]
+        if capture && !source.isRawOnly && !originalBackedUp && (source.isCropped || !saved.contains(SCEditHistory.Edit().output)) {
+            actions.append(UIAction(title: "保留未裁切原片", image: UIImage(systemName: "photo.badge.plus")) { [weak self] _ in
+                self?.savePhoto(backup: true)
+            })
+        }
         if source.raw != nil {
             actions.append(UIAction(title: "导出原始 DNG", image: UIImage(systemName: "doc")) { [weak self] _ in
                 self?.sharePhoto(raw: true)
@@ -137,6 +213,7 @@ final class SCPhotoPreviewVC: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if !appeared, let warning = source.captureWarning { announce(warning) }
         appeared = true
         startAutoSaveIfNeeded()
     }
@@ -151,12 +228,23 @@ final class SCPhotoPreviewVC: UIViewController {
         let controls = stage.controls.bounds
         close.frame = CGRect(x: 4, y: 2, width: 48, height: 48)
         more.frame = CGRect(x: canvas.width - 52, y: 2, width: 48, height: 48)
-        header.frame = CGRect(x: 52, y: 5, width: canvas.width - 104, height: 22)
-        dimensions.frame = CGRect(x: 52, y: 27, width: canvas.width - 104, height: 18)
-        photo.frame = CGRect(x: 0, y: 54, width: canvas.width, height: max(0, canvas.height - 58))
+        reframe.frame = CGRect(x: canvas.width - 100, y: 2, width: 48, height: 48)
+        let margin = max(52, min(100, (canvas.width - 144) / 2))
+        let textWidth = max(0, canvas.width - margin - 100)
+        header.frame = CGRect(x: margin, y: 5, width: textWidth, height: 22)
+        dimensions.frame = CGRect(x: margin, y: 27, width: textWidth, height: 18)
+        let viewport = CGRect(x: 0, y: 54, width: canvas.width, height: max(0, canvas.height - 58))
+        let full = stage.canvas.frame.union(stage.controls.frame)
+        photo.frame = immersive ? full : viewport
+        exitCanvas.frame = CGRect(x: full.minX + 10, y: full.minY + 6, width: 44, height: 44)
+        retry.frame = viewport.insetBy(dx: 16, dy: 0)
+        let noticeWidth = max(0, min(viewport.width - 28, 440))
+        let noticeHeight = min(viewport.height, notice.sizeThatFits(CGSize(width: max(1, noticeWidth - 22), height: 100)).height + 18)
+        notice.frame = CGRect(x: viewport.midX - noticeWidth / 2, y: viewport.maxY - noticeHeight - 10,
+                              width: noticeWidth, height: noticeHeight)
         activity.center = CGPoint(x: canvas.midX, y: canvas.midY)
-        let plotWidth = min(156, canvas.width * 0.4, photo.bounds.height * 0.7)
-        histogram.frame = CGRect(x: 12, y: photo.frame.minY + 10, width: plotWidth, height: plotWidth * 0.46)
+        let plotWidth = min(156, max(108, canvas.width * 0.4), photo.bounds.height * 0.84)
+        histogram.frame = CGRect(x: 12, y: photo.frame.minY + 10, width: plotWidth, height: max(44, plotWidth * 0.51))
         let width = min(controls.width, 620)
         let x = (controls.width - width) / 2
         let stacked = (stage.isWide || width < 290) && controls.height >= 254
@@ -174,24 +262,47 @@ final class SCPhotoPreviewVC: UIViewController {
         save.frame = CGRect(x: x + width - saveWidth - 14, y: rowY + (stacked ? 58 : 0), width: saveWidth, height: 46)
     }
 
+    private func announce(_ message: String) {
+        noticeDismissal?.cancel()
+        notice.text = message
+        notice.isHidden = false
+        stage.setNeedsLayout()
+        UIAccessibility.post(notification: .announcement, argument: message)
+        let dismiss = DispatchWorkItem { [weak self] in self?.notice.isHidden = true }
+        noticeDismissal = dismiss
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: dismiss)
+    }
+
     private func loadPreview() {
+        previewFailed = false
+        retry.isHidden = true
+        activity.startAnimating()
+        updateActions()
         let limit = Int(min(2048, max(1280, max(view.bounds.width, view.bounds.height) * traitCollection.displayScale)))
         DispatchQueue.global(qos: .userInitiated).async { [weak self, source] in
-            let result = Result { try (source.preview(maxPixel: limit), source.preview(maxPixel: 220)) }
+            let result = Result { try source.preview(maxPixel: limit) }
+            let thumbnail = (try? result.get()).flatMap { image -> CGImage? in
+                let input = CIImage(cgImage: image)
+                let scale = min(1, 220 / max(input.extent.width, input.extent.height))
+                let resized = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+                return SCImageRenderer.context.createCGImage(resized, from: resized.extent.integral)
+            }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.activity.stopAnimating()
                 switch result {
-                case .success(let (image, thumbnail)):
+                case .success(let image):
                     self.loaded = true
-                    self.sample = thumbnail
-                    self.photo.setImage(image)
-                    self.reloadFilters()
+                    self.sample = thumbnail ?? image
+                    self.basePreview = image
                     self.refresh()
-                    self.startAutoSaveIfNeeded()
                 case .failure(let error):
-                    self.close.isEnabled = true
-                    self.showProblem(error, title: "无法打开照片")
+                    self.previewFailed = true
+                    self.retry.setTitle(error.localizedDescription + "\n点按重试预览", for: .normal)
+                    self.retry.isHidden = false
+                    self.header.text = "原始照片"
+                    self.dimensions.text = self.source.format
+                    self.updateActions()
                 }
             }
         }
@@ -199,14 +310,38 @@ final class SCPhotoPreviewVC: UIViewController {
 
     private var didStartAutoSave = false
     private func startAutoSaveIfNeeded() {
-        guard autoSavePending, loaded, appeared else { return }
+        guard autoSavePending, appeared else { return }
         didStartAutoSave = true
-        savePhoto()
+        savePhoto(automatic: true)
     }
 
     private func reloadFilters() {
         guard let sample else { return }
-        filters.load(sample: sample, customs: SCCustomFilterManager.shared.allFilters().map { $0.toTemplate() })
+        filters.load(sample: history.current.framing.preview(sample), customs: SCCustomFilterManager.shared.allFilters().map { $0.toTemplate() })
+    }
+
+    private func presentReframe() {
+        guard let basePreview, !busy else { return }
+        history.endDrag()
+        let edit = history.current
+        busy = true
+        updateActions()
+        SCImageRenderer.exportQueue.async { [weak self] in
+            let graded = SCImageRenderer.preview(basePreview, parameters: edit.parameters) ?? basePreview
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.busy = false
+                self.updateActions()
+                let editor = SCReframeVC(image: graded, framing: edit.framing) { [weak self] framing in
+                    guard let self else { return }
+                    let crop = framing.rect(in: self.source.size)
+                    guard crop != self.history.current.framing.rect(in: self.source.size) else { return }
+                    self.history.reframe(crop.size == self.source.size ? SCFraming() : framing)
+                    self.refresh()
+                }
+                self.present(editor, animated: !UIAccessibility.isReduceMotionEnabled)
+            }
+        }
     }
 
     private func select(_ template: SCFilterTemplate) {
@@ -214,10 +349,12 @@ final class SCPhotoPreviewVC: UIViewController {
         refresh()
     }
 
-    private func choose(_ parameter: SCFilterParameter) {
-        guard selection != parameter else { return }
+    private func choose(_ parameter: SCFilterParameter, strength: Bool = false) {
+        guard selection != parameter || strength != strengthMode else { return }
+        history.endDrag()
         selection = parameter
-        let presets = parameter == .presetTemplates
+        strengthMode = strength
+        let presets = parameter == .presetTemplates && !strength
         filters.isHidden = !presets
         slider.isHidden = presets
         let visible: UIView = presets ? filters : slider
@@ -235,19 +372,37 @@ final class SCPhotoPreviewVC: UIViewController {
 
     private func refresh(render: Bool = true) {
         let edit = history.current
+        if shownFraming != edit.framing, let basePreview {
+            photo.setImage(edit.framing.preview(basePreview))
+            shownFraming = edit.framing
+            reloadFilters()
+        }
         if render { photo.apply(edit) }
-        header.text = edit.name
-        dimensions.text = "\(Int(source.size.width)) × \(Int(source.size.height))   \(edit.isOriginal ? source.format : "JPEG")"
-        filters.select(name: edit.name, scroll: render)
-        parameters.refresh(selected: selection, modified: edit.modified, scroll: !render)
-        if let key = selection.key, let value = edit.values[key] { slider.configure(selection, value: value) }
+        if strengthMode && !edit.canBlend {
+            strengthMode = false
+            filters.isHidden = false
+            slider.isHidden = true
+        }
+        header.text = edit.title
+        let size = edit.framing.rect(in: source.size).size
+        reframe.tintColor = edit.framing.aspect == nil ? .white : SCConstants.themeColor
+        reframe.accessibilityValue = edit.framing.aspect == nil ? "原比例" : "已裁切"
+        dimensions.text = "\(Int(size.width)) × \(Int(size.height))   \(edit.isOriginal ? source.format : "JPEG")"
+        filters.select(name: edit.name, strength: edit.strength, scroll: render)
+        parameters.refresh(selected: selection, edit: edit, strengthMode: strengthMode)
+        if strengthMode { slider.configure(.presetTemplates, value: Float(edit.strength), reference: 100) }
+        else if let key = selection.key, let value = edit.values[key], let baseline = edit.baseline[key] {
+            slider.configure(selection, value: value, reference: baseline)
+        }
         updateActions()
     }
 
     private func updateActions() {
         let ready = !busy && loaded && !autoSavePending
-        close.isEnabled = !busy && !autoSavePending && (!capture || loaded)
+        close.isEnabled = !busy && !autoSavePending && (!capture || loaded || previewFailed)
+        retry.isEnabled = !busy
         more.isEnabled = ready
+        reframe.isEnabled = ready
         filters.isUserInteractionEnabled = ready
         parameters.isUserInteractionEnabled = ready
         slider.isUserInteractionEnabled = ready
@@ -255,58 +410,68 @@ final class SCPhotoPreviewVC: UIViewController {
         undo.isEnabled = ready && history.canUndo
         redo.isEnabled = ready && history.canRedo
         reset.isEnabled = ready && !history.current.isOriginal
-        save.isEnabled = ready && !currentSaved
+        save.isEnabled = (ready || (previewFailed && capture && !busy && !autoSavePending)) && !currentSaved
         save.alpha = save.isEnabled ? 1 : 0.55
-        save.setTitle(busy ? "处理中…" : currentSaved ? "已保存" : "保存", for: .normal)
+        save.setTitle(busy ? "处理中…" : currentSaved ? "已保存" : previewFailed ? "保留原片" : "保存", for: .normal)
     }
 
     private func closeEditor() {
         guard !busy else { return }
         let animate = !UIAccessibility.isReduceMotionEnabled
-        let unsavedCapture = capture && saved.isEmpty && loaded
+        let unsavedCapture = capture && saved.isEmpty && !originalBackedUp
         guard unsavedCapture || (!history.current.isOriginal && !currentSaved) else {
             dismiss(animated: animate)
             return
         }
         let alert = UIAlertController(title: unsavedCapture ? "照片尚未保存" : "放弃未保存的调整？",
                                       message: unsavedCapture ? "放弃后将无法找回这张照片。" : nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "保存照片", style: .default) { [weak self] _ in self?.savePhoto() })
+        alert.addAction(UIAlertAction(title: "保存并返回", style: .default) { [weak self] _ in self?.savePhoto(returnToCamera: true) })
         alert.addAction(UIAlertAction(title: "继续编辑", style: .cancel))
         alert.addAction(UIAlertAction(title: "放弃", style: .destructive) { [weak self] _ in self?.dismiss(animated: animate) })
         present(alert, animated: true)
     }
 
-    private func savePhoto() {
-        guard loaded, !busy, !currentSaved else { return }
-        let edit = history.current
+    private func savePhoto(automatic: Bool = false, backup: Bool = false, returnToCamera: Bool = false) {
+        guard !busy, automatic || backup || !currentSaved else { return }
+        let preserveOriginal = backup || (previewFailed && !automatic)
+        let edit = automatic ? SCEditHistory.Edit() : history.current
         busy = true
         updateActions()
-        SCPhotoLibrary.save(source, edit: edit) { [weak self] result in
+        let completion: SCPhotoLibrary.Completion = { [weak self] result in
             guard let self else { return }
             self.busy = false
             switch result {
             case .success:
-                self.saved.append(edit.values)
+                if preserveOriginal {
+                    self.originalBackedUp = true
+                    self.announce("已将未裁切原片保存到相册")
+                } else {
+                    self.saved.append(edit.output)
+                    UIAccessibility.post(notification: .announcement, argument: "已保存到相册")
+                }
+                self.updateMenu()
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                UIAccessibility.post(notification: .announcement, argument: "已保存到相册")
+                if returnToCamera { self.dismiss(animated: !UIAccessibility.isReduceMotionEnabled) }
             case .failure(let error): self.showProblem(error, title: "未能保存照片")
             }
             self.updateActions()
         }
+        if preserveOriginal { SCPhotoLibrary.saveOriginal(source, completion: completion) }
+        else { SCPhotoLibrary.save(source, edit: edit, completion: completion) }
     }
 
     private func sharePhoto(raw: Bool = false) {
         guard loaded, !busy else { return }
         busy = true
         updateActions()
-        let params = history.current.parameters
+        let edit = history.current
         SCImageRenderer.exportQueue.async { [weak self, source] in
             let result = Result { () throws -> URL in
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                     .appendingPathExtension(raw ? "dng" : "jpg")
                 let data: Data
                 if raw, let rawData = source.raw { data = rawData }
-                else { data = try SCImageRenderer.jpeg(source, parameters: params) }
+                else { data = try source.jpegForSharing(SCImageRenderer.jpeg(source, parameters: edit.parameters, framing: edit.framing)) }
                 try data.write(to: url, options: .atomic)
                 return url
             }
@@ -332,25 +497,60 @@ final class SCPhotoPreviewVC: UIViewController {
         }
     }
 
-    private func namePreset() {
-        let alert = UIAlertController(title: "保存为预设", message: "下次可直接在滤镜栏中使用。", preferredStyle: .alert)
-        alert.addTextField { $0.placeholder = "预设名称" }
+    private func managePreset(name: String, delete: Bool) {
+        guard !busy else { return }
+        let manager = SCCustomFilterManager.shared
+        guard let id = manager.allFilters().first(where: { $0.name == name })?.id else { return }
+        if !delete { namePreset(existing: (id, name)); return }
+        let alert = UIAlertController(title: "删除「\(name)」？", message: "当前照片和已保存的照片不会改变。", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
-        alert.addAction(UIAlertAction(title: "保存", style: .default) { [weak self, weak alert] _ in
-            guard let self, let name = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
-            let manager = SCCustomFilterManager.shared
-            guard !name.isEmpty, name.count <= 24, !SCFilterTemplate.templates.contains(where: { $0.name == name }),
-                  !manager.allFilters().contains(where: { $0.name == name }) else {
-                self.showProblem(SCError.error("请使用 1 至 24 个字符，并避开已有名称。"), title: "无法保存预设")
-                return
-            }
+        alert.addAction(UIAlertAction(title: "删除", style: .destructive) { [weak self] _ in
+            guard let self else { return }
             do {
-                let preset = try manager.saveFilter(name: name, parameters: self.history.current.values)
+                try manager.deleteFilter(id: id)
+                self.history.rename(name, to: "未命名调整")
+                self.reloadFilters()
+                self.refresh(render: false)
+            } catch { self.showProblem(error, title: "无法删除预设") }
+        })
+        present(alert, animated: true)
+    }
+
+    private func namePreset(existing: (id: String, name: String)? = nil) {
+        let manager = SCCustomFilterManager.shared
+        let reserved = Set(SCFilterTemplate.templates.map(\.name) + ["未命名调整", "手动调整", "重新构图"] +
+                           manager.allFilters().filter { $0.id != existing?.id }.map(\.name))
+        let alert = UIAlertController(title: existing == nil ? "保存为预设" : "重命名预设",
+                                      message: "名称最多 24 个字符，不能与已有名称重复。", preferredStyle: .alert)
+        alert.addTextField {
+            $0.placeholder = "预设名称"
+            $0.text = existing?.name
+            $0.clearButtonMode = .whileEditing
+        }
+        guard let field = alert.textFields?.first else { return }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        let confirm = UIAlertAction(title: "保存", style: .default) { [weak self, weak field] _ in
+            guard let self, let name = field?.text?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+            do {
+                if let existing {
+                    try manager.updateFilter(id: existing.id, name: name, parameters: nil)
+                    self.history.rename(existing.name, to: name)
+                } else {
+                    let preset = try manager.saveFilter(name: name, parameters: self.history.current.values)
+                    self.history.select(preset.toTemplate())
+                }
                 self.reloadFilters()
                 self.choose(.presetTemplates)
-                self.select(preset.toTemplate())
+                self.refresh()
+                self.announce("已保存「\(name)」 · 长按可管理")
             } catch { self.showProblem(error, title: "无法保存预设") }
-        })
+        }
+        confirm.isEnabled = false
+        field.addAction(UIAction { [weak field, weak confirm] _ in
+            let text = field?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            confirm?.isEnabled = !text.isEmpty && text.count <= 24 && text != existing?.name && !reserved.contains(text)
+        }, for: .editingChanged)
+        alert.addAction(confirm)
         present(alert, animated: true)
     }
 }

@@ -9,6 +9,30 @@ enum SCImageRenderer {
     static let exportQueue = DispatchQueue(label: "camera.export", qos: .userInitiated)
     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
+    /// Convert four ordered Bézier control points into Core Image polynomial coefficients.
+    /// Contrast above unity changes the slope through middle gray while keeping detail at both ends.
+    private static func curve(_ p: Parameters, gain: CGFloat) -> CIVector {
+        let tint = sqrt(max(0, gain))
+        let shadow = p.shadows
+        let highlight = 1 - p.highlights
+        let fade = max(0, 1 - p.contrast) * 0.5
+        let slope = 1 / (3 * max(1, p.contrast))
+
+        // Lifted blacks receive a small complementary tint. Let the shoulder taper channel
+        // gain towards paper white rather than clipping the strongest colour first.
+        let black = fade + shadow * max(0, 0.065 - 0.68 * (tint - 1))
+        let white = 1 - fade - highlight * 0.09
+        let span = white - black
+        let a = black * tint
+        let d = white * tint + (1 - tint) * min(1, tint) * highlight * 0.8
+        let bend = 1 - 3 * slope
+        let split = (tint - 1) * shadow * highlight * bend * bend * 3.6
+        let b = max(a, min(d, (black + span * slope + shadow * 0.18 - split) * tint))
+        let c = max(b, min(d, (white - span * slope - highlight * 0.14) * tint))
+        return CIVector(x: a + p.brightness * 0.45, y: 3 * (b - a),
+                        z: 3 * (c - 2 * b + a), w: d - 3 * c + 3 * b - a)
+    }
+
     static func render(_ input: CIImage, _ p: Parameters) -> CIImage {
         let rect = input.extent
         let scale = max(rect.width, rect.height) / 1600
@@ -16,34 +40,29 @@ enum SCImageRenderer {
         if p.exposure != 0 {
             image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: p.exposure])
         }
-        if p.shadows != 0 || p.highlights != 1 {
-            image = image.applyingFilter("CIHighlightShadowAdjust", parameters: [
-                "inputShadowAmount": p.shadows * 0.6, "inputHighlightAmount": 1 - (1 - p.highlights) * 0.7,
-                kCIInputRadiusKey: 3 * scale
-            ])
-        }
-        // Exposure and lighting operate in linear light. Apply contrast around perceptual
-        // mid-gray so film presets retain detail well below 18% reflectance.
-        if p.contrast != 1 || p.saturation != 1 || p.brightness != 0 {
+        if p.contrast != 1 || p.saturation != 1 || p.brightness != 0 ||
+            p.shadows != 0 || p.highlights != 1 || p.red != 1 || p.green != 1 || p.blue != 1 {
+            // Grade in perceptual space. A single cubic per channel handles the toe, midtones,
+            // shoulder and tint, without a spatial shadow mask or halos on high-contrast edges.
             image = image.applyingFilter("CILinearToSRGBToneCurve")
-                .applyingFilter("CIColorControls", parameters: [
-                    kCIInputBrightnessKey: p.brightness * 0.45,
-                    kCIInputContrastKey: sqrt(p.contrast),
-                    kCIInputSaturationKey: p.saturation
-                ])
-                .applyingFilter("CISRGBToneCurveToLinear")
-        }
-        if p.red != 1 || p.green != 1 || p.blue != 1 {
-            image = image.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: p.red, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: p.green, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: p.blue, w: 0)
-            ])
+            if p.saturation < 1 {
+                image = image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: p.saturation])
+            } else if p.saturation > 1 {
+                // Vibrance favours less saturated areas and avoids pushing skin tones into red.
+                image = image.applyingFilter("CIVibrance", parameters: ["inputAmount": p.saturation - 1])
+            }
+            // Keep overexposed and wide-gamut pixels in the monotone [0, 1] spline domain.
+            // Beyond it a cubic S-curve would reverse highlights as exposure increases.
+            image = image.applyingFilter("CIColorClamp").applyingFilter("CIColorPolynomial", parameters: [
+                "inputRedCoefficients": curve(p, gain: p.red),
+                "inputGreenCoefficients": curve(p, gain: p.green),
+                "inputBlueCoefficients": curve(p, gain: p.blue)
+            ]).applyingFilter("CISRGBToneCurveToLinear")
         }
         if p.sharpness > 0 || p.edgeStrength > 0 {
             image = image.clampedToExtent().applyingFilter("CIUnsharpMask", parameters: [
                 kCIInputRadiusKey: (1.5 + p.edgeStrength * 2) * scale,
-                kCIInputIntensityKey: 0.45 * p.sharpness + 0.35 * p.edgeStrength
+                kCIInputIntensityKey: 0.32 * p.sharpness + 0.25 * p.edgeStrength
             ]).cropped(to: rect)
         }
         if p.blur > 0 {
@@ -51,11 +70,11 @@ enum SCImageRenderer {
         }
         if p.glow > 0 {
             image = image.clampedToExtent().applyingFilter("CIBloom", parameters: [
-                kCIInputRadiusKey: 16 * scale, kCIInputIntensityKey: p.glow
+                kCIInputRadiusKey: 12 * scale, kCIInputIntensityKey: p.glow * 0.54
             ]).cropped(to: rect)
         }
         if p.grain > 0, let noise = CIFilter(name: "CIRandomGenerator")?.outputImage {
-            let amount = p.grain * 0.2
+            let amount = p.grain * 0.15
             let channel = CIVector(x: amount, y: 0, z: 0, w: 0)
             let grain = noise.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
                 .cropped(to: rect).applyingFilter("CIColorMatrix", parameters: [
@@ -74,12 +93,13 @@ enum SCImageRenderer {
         return context.createCGImage(result, from: result.extent, format: .RGBA8, colorSpace: sRGB)
     }
 
-    static func jpeg(_ source: SCPhotoSource, parameters: Parameters) throws -> Data {
-        if parameters == Parameters(), source.isJPEG, !source.isCropped { return source.data }
+    static func jpeg(_ source: SCPhotoSource, parameters: Parameters, framing: SCFraming = SCFraming()) throws -> Data {
+        if parameters == Parameters(), source.isJPEG, !source.isCropped, framing.aspect == nil { return source.data }
         guard let input = CIImage(data: source.data, options: [.applyOrientationProperty: true]) else {
             throw SCError.error("无法解码原始照片。")
         }
-        let crop = SCPhotoSource.crop(in: input.extent.size, aspect: source.aspect)
+        let captured = SCPhotoSource.crop(in: input.extent.size, aspect: source.aspect)
+        let crop = framing.rect(in: captured.size).offsetBy(dx: captured.minX, dy: captured.minY)
         // ImageIO crops from the top, while Core Image uses the lower left origin.
         // Mirror the y coordinate even when the discarded number of rows is odd.
         let origin = CGRect(x: input.extent.minX + crop.minX, y: input.extent.maxY - crop.maxY,

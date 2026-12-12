@@ -126,6 +126,29 @@ final class SparkCameraTests: XCTestCase {
         }
     }
 
+    func testOffsetCropMatchesPreviewAcrossRotationAndMirroring() throws {
+        let image = try SCPhotoSource.sample().preview(maxPixel: 384)
+        for orientation in 1...8 {
+            let data = NSMutableData()
+            let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: orientation] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+            let source = try SCPhotoSource(data: data as Data, aspect: orientation.isMultiple(of: 2) ? 4 / 3 : nil)
+            let anchor: CGFloat = (orientation - 1) % 4 < 2 ? 0 : 1
+            let frame = SCFraming(aspect: 1, anchor: CGPoint(x: anchor, y: anchor))
+            let before = try pixels(frame.preview(source.preview(maxPixel: 384)))
+            var edit = SCEditHistory.Edit()
+            edit.framing = frame
+            let exported = try SCPhotoLibrary.Resources(source: source, edit: edit)
+            let copy = try SCPhotoSource(data: exported.primary)
+            XCTAssertEqual(copy.size, frame.rect(in: source.size).size)
+            let after = try pixels(copy.preview(maxPixel: 384))
+            XCTAssertEqual(before.count, after.count)
+            let difference = zip(before, after).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+            XCTAssertLessThan(Double(difference) / Double(before.count), 6, "EXIF orientation \(orientation)")
+        }
+    }
+
     private func pixels(_ image: CGImage) throws -> [UInt8] {
         // Normalize channel layout, row padding and color space before comparing image content.
         let context = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height,
@@ -157,6 +180,27 @@ final class SparkCameraTests: XCTestCase {
         for value in ["ƒ/1.8", "1/250 s", "ISO 320", "6.4 mm",
                       ByteCountFormatter.string(fromByteCount: Int64(data.length), countStyle: .file)] {
             XCTAssertTrue(source.information.contains(value), source.information)
+        }
+    }
+
+    func testExposureOverlayUsesOnlyExtremeLumaAndNeverChangesPhoto() throws {
+        for value: CGFloat in [0, 0.5, 1] {
+            let color = CIColor(red: value, green: value, blue: value)
+            let image = try XCTUnwrap(SCImageRenderer.context.createCGImage(CIImage(color: color),
+                                                                           from: CGRect(x: 0, y: 0, width: 800, height: 400)))
+            XCTAssertNil(SCLuminanceHistogram.analyze(image, marking: false).mask)
+            let reading = SCLuminanceHistogram.analyze(image, marking: true)
+            XCTAssertEqual(reading.bins, SCLuminanceHistogram.distribution(image))
+            let mask = try XCTUnwrap(reading.mask)
+            XCTAssertEqual(mask.width, 512)
+            XCTAssertEqual(mask.height, 256)
+            let result = try pixels(mask)
+            if value == 0 { XCTAssertGreaterThan(result[0], result[2]) }
+            if value == 1 { XCTAssertGreaterThan(result[2], result[0]) }
+            if value == 0.5 { XCTAssertEqual(result[3], 0) }
+            let original = try pixels(image)
+            XCTAssertEqual(original[0], original[2])
+            XCTAssertEqual(original[3], 255)
         }
     }
 

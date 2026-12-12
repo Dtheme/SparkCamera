@@ -1,50 +1,55 @@
-//
-//  SCCompositionType+Paths.swift
-//  SparkCamera
-//
-//  Created by dzw on 2026/8/20.
-//
-
 import UIKit
 
 extension SCCompositionType {
-    
-    /// 生成该构图在指定区域内的辅助线路径
+    private static let phi = (1 + CGFloat(5).squareRoot()) / 2
+
+    private var fractions: [CGFloat] {
+        self == .phiGrid ? [1 - 1 / Self.phi, 1 / Self.phi] : [1 / 3, 2 / 3]
+    }
+
+    /// Coordinates are expressed in the actual photographed frame, not the screen.
     func paths(in rect: CGRect) -> [UIBezierPath] {
-        let w = rect.width
-        let h = rect.height
-        guard w > 0, h > 0 else { return [] }
-        
+        guard rect.isDrawable else { return [] }
+        let w = rect.width, h = rect.height
         switch self {
-        case .off:
-            return []
-        case .thirds:
-            return Self.grid(rect, xs: [1.0/3, 2.0/3], ys: [1.0/3, 2.0/3])
-        case .phiGrid:
-            return Self.grid(rect, xs: [0.382, 0.618], ys: [0.382, 0.618])
+        case .off: return []
+        case .thirds, .phiGrid:
+            return Self.grid(rect, xs: fractions, ys: fractions)
         case .goldenSections:
-            return [Self.goldenSubdivision(rect, mirrorX: false, mirrorY: false).cuts]
-        case .spiralBR:
-            return [Self.goldenSubdivision(rect, mirrorX: false, mirrorY: false).arc]
-        case .spiralBL:
-            return [Self.goldenSubdivision(rect, mirrorX: true, mirrorY: false).arc]
-        case .spiralTR:
-            return [Self.goldenSubdivision(rect, mirrorX: false, mirrorY: true).arc]
-        case .spiralTL:
-            return [Self.goldenSubdivision(rect, mirrorX: true, mirrorY: true).arc]
+            var box = Self.goldenRect(in: rect)
+            let outline = UIBezierPath(rect: box)
+            let start = box.width > box.height ? 0 : 1
+            let edges: [CGRectEdge] = [.minXEdge, .minYEdge, .maxXEdge, .maxYEdge]
+            for step in start..<(start + 7) {
+                let side = min(box.width, box.height)
+                if side < 4 { break }
+                let edge = edges[step % 4]
+                box = box.divided(atDistance: side, from: edge).remainder
+                switch edge {
+                case .minXEdge: outline.append(Self.line(box.topLeft, box.bottomLeft))
+                case .minYEdge: outline.append(Self.line(box.topLeft, box.topRight))
+                case .maxXEdge: outline.append(Self.line(box.topRight, box.bottomRight))
+                case .maxYEdge: outline.append(Self.line(box.bottomLeft, box.bottomRight))
+                @unknown default: break
+                }
+            }
+            return [outline]
+        case .spiralBR, .spiralBL, .spiralTR, .spiralTL:
+            return [goldenSpiral(in: Self.goldenRect(in: rect))]
         case .diagonals:
-            return [Self.line(rect.topLeft, rect.bottomRight),
-                    Self.line(rect.topRight, rect.bottomLeft)]
-        case .goldenTriangleLeft:
-            return Self.goldenTriangle(rect, from: rect.bottomLeft, to: rect.topRight,
-                                       feet: [rect.topLeft, rect.bottomRight])
-        case .goldenTriangleRight:
-            return Self.goldenTriangle(rect, from: rect.topLeft, to: rect.bottomRight,
-                                       feet: [rect.topRight, rect.bottomLeft])
-        case .triangleUp:
-            return [Self.polygon([CGPoint(x: rect.midX, y: rect.minY), rect.bottomRight, rect.bottomLeft])]
-        case .triangleDown:
-            return [Self.polygon([rect.topLeft, rect.topRight, CGPoint(x: rect.midX, y: rect.maxY)])]
+            return [Self.line(rect.topLeft, rect.bottomRight), Self.line(rect.topRight, rect.bottomLeft)]
+        case .goldenTriangleLeft, .goldenTriangleRight:
+            let (a, b, corners) = triangle(in: rect)
+            return [Self.line(a, b)] + corners.map { Self.line($0, Self.foot($0, a, b)) }
+        case .triangleUp, .triangleDown:
+            // Leave room above the apex and below the base even when the corners are clipped.
+            let y: CGFloat = self == .triangleUp ? 0.09 : 0.91
+            let path = UIBezierPath()
+            path.move(to: rect.point(0.5, y))
+            path.addLine(to: rect.point(0.92, 1 - y))
+            path.addLine(to: rect.point(0.08, 1 - y))
+            path.close()
+            return [path]
         case .centerCross:
             return Self.grid(rect, xs: [0.5], ys: [0.5])
         case .centerLineV:
@@ -52,159 +57,140 @@ extension SCCompositionType {
         case .centerLineH:
             return Self.grid(rect, xs: [], ys: [0.5])
         case .centerCircle:
-            let d = min(w, h) / 1.5
-            return [UIBezierPath(ovalIn: CGRect(x: rect.midX - d/2, y: rect.midY - d/2, width: d, height: d))]
-        case .sCurve:
+            let radius = min(w, h) / 3
+            return [UIBezierPath(ovalIn: CGRect(x: rect.midX - radius, y: rect.midY - radius,
+                                               width: radius * 2, height: radius * 2))]
+        case .sCurve, .sCurveMirrored:
             let path = UIBezierPath()
-            path.move(to: CGPoint(x: rect.minX + 0.65*w, y: rect.minY + 0.02*h))
-            path.addCurve(to: CGPoint(x: rect.minX + 0.35*w, y: rect.minY + 0.98*h),
-                          controlPoint1: CGPoint(x: rect.minX + 0.05*w, y: rect.minY + 0.35*h),
-                          controlPoint2: CGPoint(x: rect.minX + 0.95*w, y: rect.minY + 0.65*h))
+            path.move(to: rect.point(0.68, 0))
+            path.addCurve(to: rect.point(0.5, 0.5), controlPoint1: rect.point(0.19, 0.18),
+                          controlPoint2: rect.point(0.19, 0.32))
+            path.addCurve(to: rect.point(0.32, 1), controlPoint1: rect.point(0.81, 0.68),
+                          controlPoint2: rect.point(0.81, 0.82))
+            if self == .sCurveMirrored {
+                path.apply(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 2 * rect.midX, ty: 0))
+            }
             return [path]
         case .vanishingLines:
-            let center = CGPoint(x: rect.midX, y: rect.midY)
-            let anchors = [rect.topLeft, rect.topRight, rect.bottomLeft, rect.bottomRight,
-                           CGPoint(x: rect.midX, y: rect.minY), CGPoint(x: rect.midX, y: rect.maxY)]
-            return anchors.map { Self.line($0, center) } + Self.grid(rect, xs: [], ys: [0.5])
-        case .horizonUpper:
-            return Self.grid(rect, xs: [], ys: [1.0/3])
-        case .horizonLower:
-            return Self.grid(rect, xs: [], ys: [2.0/3])
+            let point = rect.point(0.5, 1 / 3)
+            return [rect.topLeft, rect.topRight, rect.bottomLeft, rect.bottomRight].map { Self.line($0, point) }
+        case .horizonUpper: return Self.grid(rect, xs: [], ys: [1 / 3])
+        case .horizonLower: return Self.grid(rect, xs: [], ys: [2 / 3])
         case .insetFrame:
-            let inset = min(w, h) * 0.1
-            return [UIBezierPath(roundedRect: rect.insetBy(dx: inset, dy: inset), cornerRadius: 6)]
+            return [UIBezierPath(rect: rect.insetBy(dx: w * 0.1, dy: h * 0.1))]
         }
     }
-    
-    // MARK: - 基础构造器
-    
+
+    func anchors(in rect: CGRect) -> [CGPoint] {
+        guard rect.isDrawable else { return [] }
+        switch self {
+        case .thirds, .phiGrid:
+            return fractions.flatMap { x in fractions.map { rect.point(x, $0) } }
+        case .goldenTriangleLeft, .goldenTriangleRight:
+            let (a, b, corners) = triangle(in: rect)
+            return corners.map { Self.foot($0, a, b) }
+        case .spiralBL, .spiralBR, .spiralTL, .spiralTR:
+            return [spiralCenter(in: Self.goldenRect(in: rect))]
+        case .vanishingLines: return [rect.point(0.5, 1 / 3)]
+        case .centerCross: return [rect.point(0.5, 0.5)]
+        default: return []
+        }
+    }
+
     private static func line(_ from: CGPoint, _ to: CGPoint) -> UIBezierPath {
         let path = UIBezierPath()
         path.move(to: from)
         path.addLine(to: to)
         return path
     }
-    
-    private static func polygon(_ points: [CGPoint]) -> UIBezierPath {
-        let path = UIBezierPath()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-        points.dropFirst().forEach { path.addLine(to: $0) }
-        path.close()
-        return path
+
+    private static func grid(_ r: CGRect, xs: [CGFloat], ys: [CGFloat]) -> [UIBezierPath] {
+        xs.map { line(r.point($0, 0), r.point($0, 1)) } + ys.map { line(r.point(0, $0), r.point(1, $0)) }
     }
-    
-    /// 按比例位置生成纵横分割线
-    private static func grid(_ rect: CGRect, xs: [CGFloat], ys: [CGFloat]) -> [UIBezierPath] {
-        var paths: [UIBezierPath] = []
-        for x in xs {
-            let px = rect.minX + rect.width * x
-            paths.append(line(CGPoint(x: px, y: rect.minY), CGPoint(x: px, y: rect.maxY)))
-        }
-        for y in ys {
-            let py = rect.minY + rect.height * y
-            paths.append(line(CGPoint(x: rect.minX, y: py), CGPoint(x: rect.maxX, y: py)))
-        }
-        return paths
+
+    private func triangle(in rect: CGRect) -> (CGPoint, CGPoint, [CGPoint]) {
+        self == .goldenTriangleLeft
+            ? (rect.bottomLeft, rect.topRight, [rect.topLeft, rect.bottomRight])
+            : (rect.topLeft, rect.bottomRight, [rect.topRight, rect.bottomLeft])
     }
-    
-    /// 黄金三角：主对角线 + 另两角到对角线的垂足连线
-    private static func goldenTriangle(_ rect: CGRect, from a: CGPoint, to b: CGPoint, feet corners: [CGPoint]) -> [UIBezierPath] {
-        var paths = [line(a, b)]
-        for corner in corners {
-            paths.append(line(corner, perpendicularFoot(of: corner, lineFrom: a, to: b)))
-        }
-        return paths
+
+    private static func foot(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGPoint {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)
+        return CGPoint(x: a.x + t * dx, y: a.y + t * dy)
     }
-    
-    /// 点到直线的垂足
-    private static func perpendicularFoot(of p: CGPoint, lineFrom a: CGPoint, to b: CGPoint) -> CGPoint {
-        let abx = b.x - a.x, aby = b.y - a.y
-        let lengthSquared = abx*abx + aby*aby
-        guard lengthSquared > 0 else { return a }
-        let t = ((p.x - a.x)*abx + (p.y - a.y)*aby) / lengthSquared
-        return CGPoint(x: a.x + t*abx, y: a.y + t*aby)
-    }
-    
-    /// 在目标区域内居中内接一个标准黄金矩形（比例 φ:1，方向随画幅），
-    /// 螺旋据此构建，保证形状标准且几乎填满画幅。
+
     private static func goldenRect(in rect: CGRect) -> CGRect {
-        let phi: CGFloat = (1 + sqrt(5)) / 2
-        let width: CGFloat
-        let height: CGFloat
-        if rect.height >= rect.width {
-            height = min(rect.height, rect.width * phi)
-            width = height / phi
-        } else {
-            width = min(rect.width, rect.height * phi)
-            height = width / phi
-        }
-        return CGRect(x: rect.midX - width / 2, y: rect.midY - height / 2, width: width, height: height)
+        SCStageLayout.fit(rect.width >= rect.height ? phi : 1 / phi, in: rect)
     }
-    
-    /// 黄金矩形递归分割：在目标区域内直接循环切出正方形（左→上→右→下），
-    /// 每步产生一条四分之一圆弧（螺旋本体）与一条切割边（黄金矩形网格）。
-    /// 在内接的标准黄金矩形上切分，正方形是真正的正方形、圆弧是真正的圆弧，
-    /// 螺旋不随画幅比例畸变，也不会因非黄金比例过早退化。
-    /// 规范方向（不镜像）的旋涡眼位于右下区域。
-    private static func goldenSubdivision(_ rect: CGRect, mirrorX: Bool, mirrorY: Bool) -> (arc: UIBezierPath, cuts: UIBezierPath) {
-        let base = goldenRect(in: rect)
-        var rc = CGRect(origin: .zero, size: base.size)
-        let arc = UIBezierPath()
-        let cuts = UIBezierPath()
-        
-        // 起始切割方向需与画幅朝向匹配，否则首刀会把矩形切空
-        var step = rc.width >= rc.height ? 0 : 1
-        var angle = rc.width >= rc.height ? CGFloat.pi : CGFloat.pi * 1.5
-        
-        for _ in 0..<8 {
-            let s = min(rc.width, rc.height)
-            guard s > 1 else { break }
-            
-            let center: CGPoint
-            switch step % 4 {
-            case 0:  // 切左侧正方形
-                center = CGPoint(x: rc.minX + s, y: rc.minY + s)
-                cuts.move(to: CGPoint(x: rc.minX + s, y: rc.minY))
-                cuts.addLine(to: CGPoint(x: rc.minX + s, y: rc.maxY))
-                rc.origin.x += s; rc.size.width -= s
-            case 1:  // 切顶部正方形
-                center = CGPoint(x: rc.minX, y: rc.minY + s)
-                cuts.move(to: CGPoint(x: rc.minX, y: rc.minY + s))
-                cuts.addLine(to: CGPoint(x: rc.maxX, y: rc.minY + s))
-                rc.origin.y += s; rc.size.height -= s
-            case 2:  // 切右侧正方形
-                center = CGPoint(x: rc.maxX - s, y: rc.maxY - s)
-                cuts.move(to: CGPoint(x: rc.maxX - s, y: rc.minY))
-                cuts.addLine(to: CGPoint(x: rc.maxX - s, y: rc.maxY))
-                rc.size.width -= s
-            default: // 切底部正方形
-                center = CGPoint(x: rc.maxX, y: rc.maxY - s)
-                cuts.move(to: CGPoint(x: rc.minX, y: rc.maxY - s))
-                cuts.addLine(to: CGPoint(x: rc.maxX, y: rc.maxY - s))
-                rc.size.height -= s
-            }
-            arc.addArc(withCenter: center, radius: s, startAngle: angle, endAngle: angle + .pi/2, clockwise: true)
-            angle += .pi/2
-            step += 1
+
+    private func spiralCenter(in box: CGRect) -> CGPoint {
+        let q = 1 / Self.phi
+        let f = 1 / (1 + q * q)
+        return box.point(self == .spiralBL || self == .spiralTL ? 1 - f : f,
+                         self == .spiralTL || self == .spiralTR ? 1 - f : f)
+    }
+
+    // At the outer horizontal extremum (t = 0), the spiral extends below its
+    // golden rectangle. Start at the first intersection with the bottom edge
+    // instead. This angle is independent of frame size, orientation and flips.
+    private static let spiralStart: CGFloat = {
+        let k = 2 * log(phi) / .pi
+        let bottom = 1 / (phi * phi * phi)
+        var low: CGFloat = 0
+        var high: CGFloat = .pi / 8
+        for _ in 0..<40 {
+            let t = (low + high) / 2
+            let y = exp(-k * t) * (k * cos(t) - sin(t))
+            if y > bottom { low = t } else { high = t }
         }
-        
-        var transform = CGAffineTransform(translationX: base.minX, y: base.minY)
-        if mirrorX {
-            transform = transform.translatedBy(x: base.width, y: 0).scaledBy(x: -1, y: 1)
+        return high
+    }()
+
+    /// Radius shrinks by 1/φ per quarter turn. Transposing the axes for portraits
+    /// preserves the named corner without distorting the spiral.
+    private func goldenSpiral(in box: CGRect) -> UIBezierPath {
+        let q = 1 / Self.phi
+        let k = 2 * log(Self.phi) / .pi
+        let scale = max(box.width, box.height) / (1 + q * q)
+        let center = spiralCenter(in: box)
+        let sx: CGFloat = self == .spiralBL || self == .spiralTL ? -1 : 1
+        let sy: CGFloat = self == .spiralTL || self == .spiralTR ? -1 : 1
+        func point(_ t: CGFloat, tangent: CGFloat = 0) -> CGPoint {
+            let r = scale * exp(-k * t)
+            let x = r * (-cos(t) - k * sin(t))
+            let y = r * (-sin(t) + k * cos(t))
+            let u = x + tangent * (-k * x - y)
+            let v = y + tangent * (x - k * y)
+            let portrait = box.height > box.width
+            return CGPoint(x: center.x + sx * (portrait ? v : u), y: center.y + sy * (portrait ? u : v))
         }
-        if mirrorY {
-            transform = transform.translatedBy(x: 0, y: base.height).scaledBy(x: 1, y: -1)
+        let path = UIBezierPath()
+        path.move(to: point(Self.spiralStart))
+        let step: CGFloat = .pi / 8
+        // Include each tangency as a Bézier knot. Stop before the innermost turns
+        // become denser than the guide stroke, especially in the thumbnail.
+        for i in 0..<40 {
+            let t = i == 0 ? Self.spiralStart : CGFloat(i) * step
+            if scale * exp(-k * t) < min(6, scale * 0.1) { break }
+            let end = CGFloat(i + 1) * step
+            let tangent = (end - t) / 3
+            path.addCurve(to: point(end), controlPoint1: point(t, tangent: tangent),
+                          controlPoint2: point(end, tangent: -tangent))
         }
-        arc.apply(transform)
-        cuts.apply(transform)
-        return (arc, cuts)
+        return path
     }
 }
 
 private extension CGRect {
-    var topLeft: CGPoint { CGPoint(x: minX, y: minY) }
-    var topRight: CGPoint { CGPoint(x: maxX, y: minY) }
-    var bottomLeft: CGPoint { CGPoint(x: minX, y: maxY) }
-    var bottomRight: CGPoint { CGPoint(x: maxX, y: maxY) }
+    var isDrawable: Bool {
+        !isEmpty && !isInfinite && minX.isFinite && minY.isFinite && width.isFinite && height.isFinite
+    }
+    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: minX + width * x, y: minY + height * y)
+    }
+    var topLeft: CGPoint { point(0, 0) }
+    var topRight: CGPoint { point(1, 0) }
+    var bottomLeft: CGPoint { point(0, 1) }
+    var bottomRight: CGPoint { point(1, 1) }
 }

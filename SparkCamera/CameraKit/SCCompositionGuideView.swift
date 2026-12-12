@@ -1,59 +1,76 @@
-//
-//  SCCompositionGuideView.swift
-//  SparkCamera
-//
-//  Created by dzw on 2026/8/20.
-//
-
 import UIKit
 
-/// 构图辅助线覆盖层：以柔和虚线绘制所选构图
-public class SCCompositionGuideView: UIView {
-    
+/// Vector strokes are redrawn only for new geometry or style, never per camera frame.
+public final class SCCompositionGuideView: UIView {
     var mode: SCCompositionType = .off {
-        didSet { refresh() }
+        didSet { if mode != oldValue { refresh() } }
     }
-    
-    var isGuideVisible: Bool = true {
-        didSet { refresh() }
+
+    var isGuideVisible = true {
+        didSet { if isGuideVisible != oldValue { refresh() } }
     }
-    
+
     public override init(frame: CGRect) {
         super.init(frame: frame)
         setup()
     }
-    
+
     public required init?(coder: NSCoder) {
         super.init(coder: coder)
         setup()
     }
-    
+
     private func setup() {
+        isOpaque = false
         backgroundColor = .clear
         isUserInteractionEnabled = false
-        // 尺寸变化时重绘，避免位图拉伸（比例切换动画期间保持清晰）
         contentMode = .redraw
-        // 柔和暗影 halo，保证亮场景下线条可辨
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.35
-        layer.shadowOffset = .zero
-        layer.shadowRadius = 1
         refresh()
     }
-    
+
     private func refresh() {
-        isHidden = (mode == .off) || !isGuideVisible
-        setNeedsDisplay()
+        isHidden = mode == .off || !isGuideVisible
+        if !isHidden { setNeedsDisplay() }
     }
-    
-    public override func draw(_ rect: CGRect) {
-        guard mode != .off else { return }
-        UIColor.white.withAlphaComponent(0.6).setStroke()
-        for path in mode.paths(in: bounds) {
-            path.lineWidth = 1
-            path.lineCapStyle = .round
-            path.setLineDash([6, 5], count: 2, phase: 0)
-            path.stroke()
+
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if traitCollection.accessibilityContrast != previousTraitCollection?.accessibilityContrast {
+            setNeedsDisplay()
         }
+    }
+
+    public override func draw(_ rect: CGRect) {
+        guard !isHidden, !bounds.isEmpty else { return }
+        let strong = traitCollection.accessibilityContrast == .high
+        let width: CGFloat = strong ? 1.25 : max(0.7, 1.5 / max(1, traitCollection.displayScale))
+        let path = UIBezierPath()
+        for component in mode.paths(in: bounds) { path.append(component) }
+        path.lineJoinStyle = .round
+        path.lineCapStyle = .round
+        let radius = min(4, max(2.5, min(bounds.width, bounds.height) * 0.009))
+        let rings = UIBezierPath()
+        for point in mode.anchors(in: bounds) {
+            rings.append(UIBezierPath(ovalIn: CGRect(x: point.x - radius, y: point.y - radius,
+                                                     width: 2 * radius, height: 2 * radius)))
+        }
+
+        // Contrast on both snow and shadows without a blurred full-screen layer shadow.
+        UIColor.black.withAlphaComponent(strong ? 0.65 : 0.34).setStroke()
+        path.lineWidth = width + 1
+        path.stroke()
+        UIColor.white.withAlphaComponent(strong ? 0.96 : 0.74).setStroke()
+        path.lineWidth = width
+        path.stroke()
+        guard !rings.isEmpty else { return }
+        // Leave a small opening for the subject underneath each alignment point.
+        UIColor.clear.setFill()
+        rings.fill(with: .clear, alpha: 1)
+        UIColor.black.withAlphaComponent(0.6).setStroke()
+        rings.lineWidth = width + 1.5
+        rings.stroke()
+        SCConstants.themeColor.setStroke()
+        rings.lineWidth = width + 0.4
+        rings.stroke()
     }
 }

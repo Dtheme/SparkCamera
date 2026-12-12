@@ -12,6 +12,159 @@ final class SparkCameraUITests: XCTestCase {
 
     #if targetEnvironment(simulator)
     @MainActor
+    private func startCamera() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-SparkCameraUITests"]
+        app.launch()
+        XCTAssertTrue(app.buttons["快门"].waitForExistence(timeout: 12))
+        return app
+    }
+
+    @MainActor
+    func testGuideOrientationRecallAndFocusLock() {
+        let app = startCamera()
+        let grid = app.buttons["构图辅助线"]
+        grid.tap()
+        let spiral = app.cells["黄金螺旋"]
+        XCTAssertTrue(spiral.waitForExistence(timeout: 4))
+        spiral.tap()
+        app.buttons["切换方向"].tap()
+        record("Spiral")
+        app.buttons["完成构图"].tap()
+        XCTAssertEqual(grid.value as? String, "螺旋·左下")
+        grid.tap()
+        XCTAssertEqual(grid.value as? String, "关闭")
+        grid.tap()
+        XCTAssertEqual(grid.value as? String, "螺旋·左下")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.37)).press(forDuration: 0.7)
+        let unlock = app.buttons["解除锁定"]
+        XCTAssertTrue(unlock.waitForExistence(timeout: 3))
+        record("Focus")
+        unlock.tap()
+        XCTAssertFalse(unlock.exists)
+        grid.press(forDuration: 0.7)
+        app.cells["三分法"].tap()
+        record("Thirds")
+        app.buttons["完成构图"].tap()
+        XCTAssertEqual(grid.value as? String, "三分法")
+    }
+
+    @MainActor
+    func testFilterStrengthFineAdjustmentAndFullscreen() {
+        let app = startCamera()
+        app.buttons["快门"].tap()
+        let filter = app.cells["富士胶片"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 8))
+        filter.tap()
+        app.buttons["滤镜强度"].tap()
+        let value = app.sliders["参数值"]
+        XCTAssertTrue(value.waitForExistence(timeout: 4))
+        app.buttons["减小参数"].tap()
+        XCTAssertEqual(value.value as? String, "99%")
+        app.buttons["撤销"].tap()
+        XCTAssertEqual(value.value as? String, "100%")
+        app.buttons["重做"].tap()
+        XCTAssertEqual(value.value as? String, "99%")
+        app.buttons["还原参数"].tap()
+        XCTAssertEqual(value.value as? String, "100%")
+        value.adjust(toNormalizedSliderPosition: 0.55)
+        record("Strength")
+        let photo = app.images["照片预览"]
+        photo.tap()
+        let exit = app.buttons["退出全屏"]
+        XCTAssertTrue(exit.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["保存照片"].exists)
+        photo.doubleTap()
+        record("Detail")
+        exit.tap()
+        XCTAssertTrue(value.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["保存照片"].isHittable)
+    }
+
+    @MainActor
+    func testReframeGuideUndoAndReset() {
+        let app = startCamera()
+        app.buttons["快门"].tap()
+        let crop = app.buttons["重新构图"]
+        XCTAssertTrue(crop.waitForExistence(timeout: 8))
+        app.cells["富士胶片"].tap()
+        crop.tap()
+        app.buttons["1:1"].tap()
+        let selection = app.descendants(matching: .any)["裁切选区"].firstMatch
+        selection.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34)).tap()
+        app.buttons["裁切辅助线"].tap()
+        app.cells["黄金螺旋"].tap()
+        app.buttons["完成构图"].tap()
+        record("Reframe")
+        app.buttons["完成裁切"].tap()
+        XCTAssertTrue(crop.waitForExistence(timeout: 5))
+        XCTAssertEqual(crop.value as? String, "已裁切")
+        app.buttons["撤销"].tap()
+        XCTAssertEqual(crop.value as? String, "原比例")
+        app.buttons["重做"].tap()
+        XCTAssertEqual(crop.value as? String, "已裁切")
+        crop.tap()
+        app.buttons["4:5"].tap()
+        app.buttons["横竖切换"].tap()
+        app.buttons["取消裁切"].tap()
+        XCTAssertTrue(crop.waitForExistence(timeout: 5))
+        app.buttons["还原原图"].tap()
+        XCTAssertEqual(crop.value as? String, "原比例")
+        XCTAssertFalse(app.buttons["还原原图"].isEnabled)
+        app.buttons["撤销"].tap()
+        XCTAssertEqual(crop.value as? String, "已裁切")
+    }
+
+    @MainActor
+    func testCustomRecipeLifecycle() {
+        let app = startCamera()
+        app.buttons["快门"].tap()
+        let filter = app.cells["富士胶片"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 8))
+        filter.tap()
+        app.buttons["更多操作"].tap()
+        app.buttons["保存为预设"].firstMatch.tap()
+        let field = app.alerts.textFields.firstMatch
+        let confirm = app.alerts.buttons["保存"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(confirm.isEnabled)
+        field.typeText("F12")
+        confirm.tap()
+        let item = app.cells["F12"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.press(forDuration: 0.8)
+        app.buttons["重命名"].firstMatch.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("x")
+        confirm.tap()
+        let renamed = app.cells["F12x"]
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        renamed.press(forDuration: 0.8)
+        app.buttons["删除预设"].firstMatch.tap()
+        app.alerts.buttons["删除"].tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(renamed.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["还原原图"].isEnabled)
+    }
+
+    @MainActor
+    func testGuideAndCameraSettingsMenu() {
+        let app = startCamera()
+        let options = app.buttons["拍摄选项"]
+        options.tap()
+        app.buttons["操作指南"].firstMatch.tap()
+        let done = app.buttons["关闭操作指南"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        record("Guide")
+        done.tap()
+        options.tap()
+        app.buttons["恢复自动测光与白平衡"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["快门"].isEnabled)
+    }
+
+    @MainActor
     func testTimerCanBeCancelled() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -88,6 +241,15 @@ final class SparkCameraUITests: XCTestCase {
         app.buttons["亮度直方图"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["亮度直方图"].firstMatch.waitForExistence(timeout: 4))
         record("Film")
+        let histogram = app.buttons["亮度直方图"]
+        let percentages = histogram.value as? String
+        XCTAssertNotNil(percentages)
+        histogram.tap()
+        XCTAssertTrue(histogram.isSelected)
+        XCTAssertEqual(histogram.value as? String, percentages)
+        record("Warnings")
+        histogram.tap()
+        XCTAssertFalse(histogram.isSelected)
         brightness.tap()
         let slider = app.sliders["参数值"]
         XCTAssertTrue(slider.waitForExistence(timeout: 5))

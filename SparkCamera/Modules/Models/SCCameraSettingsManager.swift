@@ -60,6 +60,14 @@ final class SCCameraSettingsManager {
         }
     }
 
+    func restoreAutomaticExposure() {
+        current.exposureValue = 0
+        current.isoValue = 0
+        current.shutterSpeedValue = 0
+        current.whiteBalanceMode = SCWhiteBalanceState.auto.rawValue
+        save()
+    }
+
     var autoSaveMode: Int {
         get { (0...2).contains(current.autoSaveMode) ? current.autoSaveMode : 0 }
         set {

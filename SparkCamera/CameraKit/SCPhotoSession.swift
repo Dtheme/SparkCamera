@@ -45,6 +45,8 @@ final class SCPhotoSession {
     private var input: AVCaptureDeviceInput?
     private var capture: SCCaptureRequest?
     private var wantsRunning = false
+    private var pendingStart: SCCameraConfiguration?
+    private var lastResetRecovery: TimeInterval?
     private var observers: [NSObjectProtocol] = []
     private var config = SCCameraConfiguration()
     private var zoomBase: CGFloat = 1
@@ -99,13 +101,18 @@ final class SCPhotoSession {
     init() {
         observe(.AVCaptureSessionWasInterrupted) { camera, _ in
             guard camera.wantsRunning else { return }
-            DispatchQueue.main.async { [weak camera] in camera?.onInterruption?() }
+            camera.markInterrupted()
         }
-        observe(.AVCaptureSessionInterruptionEnded) { camera, _ in camera.resume() }
+        observe(.AVCaptureSessionInterruptionEnded) { camera, _ in camera.startIfPossible() }
         observe(.AVCaptureSessionRuntimeError) { camera, note in
             guard camera.wantsRunning, let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError else { return }
-            if error.code == .mediaServicesWereReset { camera.resume() }
-            else { camera.fail(error) }
+            guard error.code == .mediaServicesWereReset else { camera.fail(error); return }
+            // A failed restart can emit another runtime error. Leave repeated failures to manual retry.
+            let now = ProcessInfo.processInfo.systemUptime
+            if let last = camera.lastResetRecovery, now - last < 5 { camera.fail(error); return }
+            camera.lastResetRecovery = now
+            camera.markInterrupted()
+            camera.startIfPossible()
         }
     }
 
@@ -126,29 +133,44 @@ final class SCPhotoSession {
         queue.async { [weak self] in
             guard let self else { return }
             self.wantsRunning = true
-            do {
-                try self.configure(settings)
-                self.resume()
-            } catch { self.fail(error) }
+            self.pendingStart = settings
+            self.lastResetRecovery = nil
+            if self.session.isInterrupted { self.markInterrupted() }
+            else { self.startIfPossible() }
         }
     }
 
     func stop() {
-        queue.async { [weak self] in
-            guard let self else { return }
-            self.wantsRunning = false
-            if self.session.isRunning { self.session.stopRunning() }
-        }
+        queue.async { [weak self] in self?.stopOnQueue() }
     }
 
-    private func resume() {
-        guard wantsRunning, input != nil, !session.isInterrupted else { return }
-        if !session.isRunning { session.startRunning() }
-        guard session.isRunning else { fail(SCError.error("无法启动相机，请稍后再试。")); return }
-        publishCapabilities()
+    private func stopOnQueue() {
+        wantsRunning = false
+        pendingStart = nil
+        if session.isRunning || session.isInterrupted { session.stopRunning() }
+    }
+
+    private func markInterrupted() {
+        if pendingStart == nil { pendingStart = config }
+        DispatchQueue.main.async { [weak self] in self?.onInterruption?() }
+    }
+
+    /// Reapply settings even when AVFoundation resumed the stream itself. The UI has
+    /// cleared temporary focus and metering locks. Never reconfigure during a RAW capture.
+    private func startIfPossible() {
+        guard wantsRunning, let settings = pendingStart, capture == nil, !session.isInterrupted else { return }
+        do {
+            try configure(settings)
+            if !session.isRunning { session.startRunning() }
+            if session.isInterrupted { markInterrupted(); return }
+            guard session.isRunning else { throw SCError.error("无法启动相机，请稍后再试。") }
+            pendingStart = nil
+            publishCapabilities()
+        } catch { fail(error) }
     }
 
     private func fail(_ error: Error) {
+        stopOnQueue()
         DispatchQueue.main.async { [weak self] in self?.onError?(error) }
     }
 
@@ -202,6 +224,10 @@ final class SCPhotoSession {
         try device.lockForConfiguration()
         defer { device.unlockForConfiguration() }
         config.zoom = applyZoom(config.zoom, device: device, ramp: false)
+        if device.isFocusModeSupported(.continuousAutoFocus) {
+            if device.isFocusPointOfInterestSupported { device.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
+            device.focusMode = .continuousAutoFocus
+        }
         if config.whiteBalance == .auto {
             if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
                 device.whiteBalanceMode = .continuousAutoWhiteBalance
@@ -218,11 +244,22 @@ final class SCPhotoSession {
         }
         if config.manual && device.isExposureModeSupported(.custom) {
             let format = device.activeFormat
-            let duration = config.shutter > 0 ? CMTimeMakeWithSeconds(Double(config.shutter), preferredTimescale: 1_000_000) : device.exposureDuration
-            let iso = config.iso > 0 ? config.iso : device.iso
-            device.setExposureModeCustom(duration: min(max(duration, format.minExposureDuration), format.maxExposureDuration),
-                                         iso: min(max(iso, format.minISO), format.maxISO))
+            // Lock the unspecified parameter at the instant the device applies the command.
+            // The current-value sentinels must never be clamped to the format's minimum.
+            let duration: CMTime
+            if config.shutter > 0 {
+                let requested = CMTimeMakeWithSeconds(Double(config.shutter), preferredTimescale: 1_000_000)
+                duration = min(max(requested, format.minExposureDuration), format.maxExposureDuration)
+            } else { duration = AVCaptureDevice.currentExposureDuration }
+            let iso = config.iso > 0 ? min(max(config.iso, format.minISO), format.maxISO) : AVCaptureDevice.currentISO
+            if #available(iOS 27, *),
+               !format.supportsExposureModeCustom(lensAperture: AVCaptureDevice.currentLensAperture,
+                                                 duration: duration, iso: iso) {
+                throw SCError.error("镜头不支持这组曝光参数，请在拍摄选项中恢复自动测光。")
+            }
+            device.setExposureModeCustom(duration: duration, iso: iso)
         } else if device.isExposureModeSupported(.continuousAutoExposure) {
+            if device.isExposurePointOfInterestSupported { device.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5) }
             device.exposureMode = .continuousAutoExposure
             device.setExposureTargetBias(min(max(config.exposure, device.minExposureTargetBias), device.maxExposureTargetBias))
         }
@@ -268,9 +305,13 @@ final class SCPhotoSession {
         return hardware * zoomBase
     }
 
+    private var canOperate: Bool {
+        wantsRunning && pendingStart == nil && !session.isInterrupted && capture == nil
+    }
+
     func zoom(_ value: CGFloat, final: Bool, completion: @escaping (CGFloat) -> Void) {
         queue.async { [weak self] in
-            guard let self, let device = self.input?.device, self.wantsRunning, self.capture == nil else { return }
+            guard let self, self.canOperate, let device = self.input?.device else { return }
             if self.config.raw && !final && !self.output.availableRawPhotoPixelFormatTypes.isEmpty { return }
             do {
                 var next = self.config
@@ -291,7 +332,7 @@ final class SCPhotoSession {
 
     func setExposure(_ value: Float) {
         queue.async { [weak self] in
-            guard let self, let device = self.input?.device, self.wantsRunning, device.exposureMode != .custom else { return }
+            guard let self, self.canOperate, let device = self.input?.device, device.exposureMode != .custom else { return }
             do {
                 try device.lockForConfiguration()
                 defer { device.unlockForConfiguration() }
@@ -301,21 +342,29 @@ final class SCPhotoSession {
         }
     }
 
-    func focus(at point: CGPoint) {
+    /// One-shot modes meter at the tapped point before locking. Locking immediately would
+    /// freeze the previous subject's focus and exposure. Never override manual exposure.
+    func focus(at point: CGPoint, hold: Bool = false, completion: ((String?) -> Void)? = nil) {
         queue.async { [weak self] in
-            guard let self, let device = self.input?.device, self.wantsRunning else { return }
+            guard let self, self.canOperate, let device = self.input?.device else { return }
             do {
                 try device.lockForConfiguration()
                 defer { device.unlockForConfiguration() }
-                if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) {
+                let focusMode: AVCaptureDevice.FocusMode = hold ? .autoFocus : .continuousAutoFocus
+                let exposureMode: AVCaptureDevice.ExposureMode = hold ? .autoExpose : .continuousAutoExposure
+                let canFocus = device.isFocusPointOfInterestSupported && device.isFocusModeSupported(focusMode)
+                let canMeter = device.exposureMode != .custom && device.isExposurePointOfInterestSupported &&
+                    device.isExposureModeSupported(exposureMode)
+                if canFocus {
                     device.focusPointOfInterest = point
-                    device.focusMode = .continuousAutoFocus
+                    device.focusMode = focusMode
                 }
-                if device.exposureMode != .custom, device.isExposurePointOfInterestSupported,
-                   device.isExposureModeSupported(.continuousAutoExposure) {
+                if canMeter {
                     device.exposurePointOfInterest = point
-                    device.exposureMode = .continuousAutoExposure
+                    device.exposureMode = exposureMode
                 }
+                let status = canFocus ? (canMeter ? "AE / AF" : "AF") : (canMeter ? "AE" : nil)
+                DispatchQueue.main.async { completion?(status) }
             } catch { self.fail(error) }
         }
     }
@@ -324,7 +373,7 @@ final class SCPhotoSession {
                    flash: AVCaptureDevice.FlashMode,
                    completion: @escaping (Result<SCPhotoSource, Error>) -> Void) {
         queue.async { [weak self] in
-            guard let self, self.capture == nil, self.wantsRunning, self.session.isRunning,
+            guard let self, self.canOperate, self.session.isRunning,
                   let connection = self.output.connection(with: .video), connection.isActive else {
                 DispatchQueue.main.async { completion(.failure(SCError.error("相机尚未准备好，请重试。"))) }
                 return
@@ -355,7 +404,10 @@ final class SCPhotoSession {
                 settings.photoQualityPrioritization = .speed
             } else {
                 settings = AVCapturePhotoSettings(format: jpeg)
-                settings.photoQualityPrioritization = .quality
+                // Fusion can override exposure in low light. One-shot AE becomes locked after metering.
+                let mode = self.input?.device.exposureMode
+                let preserveExposure = self.config.manual || mode == .custom || mode == .locked || mode == .autoExpose
+                settings.photoQualityPrioritization = preserveExposure ? .speed : .quality
             }
             if self.output.supportedFlashModes.contains(flash) { settings.flashMode = flash }
             if #available(iOS 16, *) { settings.maxPhotoDimensions = self.output.maxPhotoDimensions }
@@ -364,6 +416,7 @@ final class SCPhotoSession {
                 self?.queue.async { [weak self] in
                     self?.capture = nil
                     DispatchQueue.main.async { completion(result) }
+                    self?.startIfPossible()
                 }
             }
             self.capture = request

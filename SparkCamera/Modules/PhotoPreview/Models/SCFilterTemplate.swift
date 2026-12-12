@@ -36,158 +36,74 @@ public struct SCFilterTemplate {
         var shadows: CGFloat = 0.0        // 阴影 (0.0 to 1.0)
         var grain: CGFloat = 0.0          // 颗粒感 (0.0 to 1.0)
         var sharpness: CGFloat = 0.0      // 锐度 (0.0 to 4.0)
-        var blur: CGFloat = 0.0           // 模糊 (0.0 to 2.0)
+        var blur: CGFloat = 0.0           // 模糊 (0.0 to 30.0)
         var glow: CGFloat = 0.0           // 光晕 (0.0 to 1.0)
-        var edgeStrength: CGFloat = 0.0   // 边缘强度 (0.0 to 1.0)
+        var edgeStrength: CGFloat = 0.0   // 边缘强度 (0.0 to 5.0)
         
         // RGB 参数
         var red: CGFloat = 1.0            // 红色通道
         var green: CGFloat = 1.0          // 绿色通道
         var blue: CGFloat = 1.0           // 蓝色通道
         
-        // 预设模板
+        // All looks are reproducible from the same controls as user-saved presets.
+        // 富士胶片 · 清透暗部、暖色中调，控制明亮肤色中的红色。
         static let fujiFilm = FilterParameters(
-            brightness: -0.05,     // 轻微降低亮度，增加胶片感
-            contrast: 1.35,        // 增加对比度，突出色彩层次
-            saturation: 1.25,      // 降低饱和度，避免过度鲜艳
-            exposure: -0.15,       // 降低曝光，增加富士特有的暗调
-            highlights: 0.25,      // 降低高光，避免过曝
-            shadows: 0.7,          // 提升阴影，增加细节 
-            grain: 0.25,          // 增加颗粒感，模拟胶片质感
-            sharpness: 0.9,       // 降低锐化，更柔和
-            glow: 0.15,           // 添加轻微光晕，增加胶片感
-            red: 1.15,            // 增强红色，富士特征
-            green: 0.95,          // 降低绿色，避免过度艳丽
-            blue: 0.9             // 降低蓝色，温暖色调
+            contrast: 1.58, saturation: 1.3, highlights: 0.58, shadows: 0.42,
+            grain: 0.24, sharpness: 0.4, red: 1.1, green: 1.04, blue: 0.9
         )
-        
+
+        // 拍立得 · 暖白相纸、抬高黑位和淡粉色中调。
         static let polaroid = FilterParameters(
-            brightness: 0.1,
-            contrast: 1.2,
-            saturation: 0.9,
-            exposure: -0.2,
-            highlights: 0.4,
-            shadows: 0.3,
-            grain: 0.15,
-            blur: 0.5,
-            red: 1.15,
-            green: 1.1,
-            blue: 0.9
+            brightness: 0.04, contrast: 1.04, saturation: 0.9, highlights: 0.42, shadows: 0.76,
+            grain: 0.34, blur: 0.3, red: 1.16, green: 0.98, blue: 0.86
         )
-        
+
+        // 黑白 · 中间调对比与细节分离，保留黑白两端的层次。
         static let blackAndWhite = FilterParameters(
-            brightness: -0.1,
-            contrast: 2.0,
-            saturation: 0.0,
-            exposure: -0.1,
-            highlights: 0.5,
-            shadows: 0.4,
-            grain: 0.15,
-            sharpness: 1.3,
-            red: 1.0,
-            green: 1.0,
-            blue: 1.0
+            contrast: 2.45, saturation: 0, highlights: 0.88, shadows: 0.16,
+            grain: 0.34, sharpness: 0.8
         )
-        
+
+        // 复古 · 古铜色中调、低饱和和较粗的纸面颗粒。
         static let vintage = FilterParameters(
-            brightness: -0.1,
-            contrast: 1.3,
-            saturation: 0.8,
-            exposure: -0.25,
-            highlights: 0.3,
-            shadows: 0.6,
-            grain: 0.35,
-            red: 1.2,
-            green: 0.95,
-            blue: 0.85
+            contrast: 1.48, saturation: 0.68, exposure: -0.3, highlights: 0.23, shadows: 0.72,
+            grain: 0.52, red: 1.28, green: 1.03, blue: 0.68
         )
-        
+
+        // 梦幻 · 浅紫高光和扩散光晕，保留主体轮廓。
         static let dreamy = FilterParameters(
-            brightness: 0.1,
-            contrast: 1.15,
-            saturation: 1.0,
-            exposure: 0.0,
-            highlights: 0.2,
-            shadows: 0.4,
-            blur: 0.6,
-            glow: 0.7,
-            red: 1.05,
-            green: 1.0,
-            blue: 1.05
+            contrast: 1.12, saturation: 0.9, exposure: -0.1, highlights: 0.45, shadows: 0.56,
+            glow: 0.68, red: 1.1, green: 0.94, blue: 1.12
         )
-        
+
+        // 电影 · 青色暗部与偏暖肤色，压低中间调形成纵深。
         static let cinematic = FilterParameters(
-            brightness: 0.0,
-            contrast: 1.75,
-            saturation: 1.1,
-            exposure: -0.15,
-            highlights: 0.4,
-            shadows: 0.3,
-            grain: 0.25,
-            sharpness: 1.3,
-            red: 0.9,
-            green: 1.0,
-            blue: 1.15
+            contrast: 3.2, saturation: 0.92, exposure: -0.4, highlights: 0.32, shadows: 0.72,
+            grain: 0.2, sharpness: 0.4, red: 1.2, green: 0.96, blue: 0.92
         )
-        
+
+        // 蓝调 · 暮色蓝，降低暖色饱和度，保持夜景暗部可读。
         static let retroBlue = FilterParameters(
-            brightness: -0.1,
-            contrast: 1.6,
-            saturation: 0.85,
-            exposure: 0.0,
-            highlights: 0.3,
-            shadows: 0.5,
-            grain: 0.2,
-            red: 0.85,
-            green: 0.95,
-            blue: 1.2
+            contrast: 1.5, saturation: 0.79, exposure: -0.3, highlights: 0.46, shadows: 0.27,
+            grain: 0.22, red: 0.84, green: 1.02, blue: 1.29
         )
-        
+
+        // 柔焦 · 温和降低微反差，避免大面积的泛白光晕。
         static let softFocus = FilterParameters(
-            brightness: 0.1,
-            contrast: 1.2,
-            saturation: 0.95,
-            exposure: -0.25,
-            highlights: 0.4,
-            shadows: 0.6,
-            blur: 0.75,
-            glow: 0.8,
-            red: 1.05,
-            green: 1.0,
-            blue: 1.0
+            contrast: 1.08, saturation: 0.92, highlights: 0.65, shadows: 0.36,
+            blur: 1.2, glow: 0.14, red: 1.05, green: 1, blue: 0.94
         )
-        
+
+        // 日系清新 · 偏青的明亮中间调、干净的边缘与低饱和色。
         static let japaneseStyle = FilterParameters(
-            brightness: 0.05,      // 降低亮度，避免过曝
-            contrast: 1.05,        // 降低对比度，使画面更柔和
-            saturation: 0.85,      // 降低饱和度，增加日系感
-            exposure: -0.1,        // 降低曝光，避免过亮
-            highlights: 0.2,       // 降低高光，避免过曝
-            shadows: 0.5,          // 提升阴影，增加细节
-            grain: 0.15,          // 增加一点颗粒感
-            sharpness: 0.6,       // 降低锐化，更柔和
-            blur: 0.3,            // 增加模糊，更梦幻
-            glow: 0.2,            // 降低光晕，更自然
-            red: 0.92,            // 降低红色，避免偏黄
-            green: 1.02,          // 轻微提升绿色
-            blue: 1.05            // 增加蓝色，冷色调
+            contrast: 1.03, saturation: 0.78, highlights: 0.63, shadows: 0.94,
+            red: 0.93, green: 1.07, blue: 1.07
         )
-        
+
+        // 偏振滤镜 · 用局部对比和自然色浓度模拟视觉效果。
         static let polarizing = FilterParameters(
-            brightness: -0.05,      // 轻微降低亮度，避免过曝
-            contrast: 1.5,          // 显著增加对比度，增强纹理细节
-            saturation: 1.3,        // 增加饱和度，使颜色更鲜艳
-            exposure: -0.1,         // 轻微降低曝光，减少反光
-            highlights: 0.3,        // 降低高光，减少眩光
-            shadows: 0.6,           // 提升阴影细节
-            grain: 0.0,            // 不需要颗粒感
-            sharpness: 1.5,        // 增加锐度，增强细节
-            blur: 0.0,             // 不需要模糊
-            glow: 0.0,             // 不需要光晕
-            edgeStrength: 0.3,     // 增加边缘强度，增强纹理
-            red: 0.9,              // 降低红色，避免偏色
-            green: 1.1,            // 增加绿色，增强自然色
-            blue: 1.4              // 显著增加蓝色，增强天空色彩
+            contrast: 1.47, saturation: 1.42, exposure: -0.1, highlights: 0.64, shadows: 0.22,
+            sharpness: 0.4, edgeStrength: 0.4, red: 0.94, green: 1.04, blue: 1.12
         )
     }
 

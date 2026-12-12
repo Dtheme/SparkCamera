@@ -7,7 +7,7 @@ import SwiftMessages
 extension SCCameraVC {
     func connectCamera() {
         camera.onReady = { [weak self] caps in
-            guard let self, self.visible else { return }
+            guard let self, self.visible, UIApplication.shared.applicationState == .active, self.importID == nil else { return }
             let fallback = self.configuration.raw && !caps.raw
             if fallback && !self.showingRawFallback {
                 SwiftMessages.showWarningMessage("当前镜头不支持 DNG，将保存 JPEG")
@@ -18,15 +18,17 @@ extension SCCameraVC {
             self.configuration.zoom = caps.zoom
             self.lensSelector.update(stops: caps.stops, zoom: caps.zoom)
             self.message.isHidden = true
+            self.retryAction = nil
             self.ready = true
             self.refreshTools()
             self.stage.setNeedsLayout()
         }
         camera.onInterruption = { [weak self] in
-            self?.unavailable("相机暂时被占用，点按重试") { [weak self] in self?.resume() }
+            guard let self, self.visible, self.importID == nil else { return }
+            self.unavailable("相机暂时被占用，点按重试") { [weak self] in self?.resume() }
         }
         camera.onError = { [weak self] error in
-            guard let self, self.visible else { return }
+            guard let self, self.visible, self.importID == nil else { return }
             self.unavailable("\(error.localizedDescription)\n点按重试") { [weak self] in
                 self?.configuration.front = false
                 self?.resume()
@@ -36,6 +38,7 @@ extension SCCameraVC {
 
     @objc func resume() {
         guard visible, UIApplication.shared.applicationState == .active else { return }
+        guard !deliverPending(), importID == nil, !busy else { return }
         updateMotion()
         #if targetEnvironment(simulator)
         // A labelled, local sample enables the entire editor on a simulator. Never auto-save it.
@@ -73,6 +76,7 @@ extension SCCameraVC {
         cancelCountdown()
         ready = false
         motion.stopDeviceMotionUpdates()
+        toolBar.showSlider(false)
         previewView.trackRotation(of: nil)
         dismissCompositionPicker()
         camera.stop()
@@ -81,9 +85,11 @@ extension SCCameraVC {
     private func unavailable(_ reason: String, retry: @escaping () -> Void) {
         cancelCountdown()
         ready = false
+        dismissCompositionPicker()
         retryAction = retry
         message.setTitle(reason, for: .normal)
         message.isHidden = false
+        stage.setNeedsLayout()
     }
 
     func flipCamera() {
@@ -118,23 +124,47 @@ extension SCCameraVC {
 
 extension SCCameraVC: PHPickerViewControllerDelegate {
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        guard let provider = results.first?.itemProvider else { picker.dismiss(animated: true); return }
+        // Mark the transfer before dismissing so viewDidAppear doesn't start the camera
+        // behind a potentially long iCloud download.
+        let id = UUID()
+        importID = id
+        busy = true
+        message.setTitle("正在载入照片\n轻点取消", for: .normal)
+        message.isHidden = false
+        stage.setNeedsLayout()
+        retryAction = { [weak self] in
+            guard let self, self.importID == id else { return }
+            self.importProgress?.cancel()
+            self.finishImport()
+            self.resume()
+        }
         picker.dismiss(animated: true) { [weak self] in
-            guard let self, let provider = results.first?.itemProvider else { return }
-            self.busy = true
-            provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] url, error in
+            guard let self, self.importID == id else { return }
+            self.importProgress = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { [weak self] url, error in
                 let result = Result { () throws -> SCPhotoSource in
                     guard let url else { throw error ?? SCError.error("无法读取所选的照片。") }
                     return try SCPhotoSource(data: Data(contentsOf: url, options: .mappedIfSafe))
                 }
                 DispatchQueue.main.async {
-                    guard let self else { return }
-                    self.busy = false
+                    guard let self, self.importID == id else { return }
+                    self.finishImport()
                     switch result {
                     case .success(let photo): self.presentEditor(photo)
-                    case .failure(let error): self.showProblem(error, title: "导入失败")
+                    case .failure(let error):
+                        self.resume()
+                        self.deliverProblem(error, title: "导入失败")
                     }
                 }
             }
         }
+    }
+
+    private func finishImport() {
+        importID = nil
+        importProgress = nil
+        retryAction = nil
+        message.isHidden = true
+        busy = false
     }
 }

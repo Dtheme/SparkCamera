@@ -65,14 +65,24 @@ final class SCPreviewView: UIView {
         sample.frame = bounds
         guide.frame = bounds
         curtain.frame = bounds
-        level.bounds = CGRect(x: 0, y: 0, width: min(220, bounds.width * 0.6), height: 5)
+        level.bounds = CGRect(x: 0, y: 0, width: min(190, bounds.width * 0.66), height: 92)
         level.center = CGPoint(x: bounds.midX, y: bounds.midY)
     }
 
-    func indicateFocus(at point: CGPoint) {
+    func clearFocus() {
         hideFocus?.cancel()
-        focus.center = CGPoint(x: min(bounds.width - 37, max(37, point.x)), y: min(bounds.height - 37, max(37, point.y)))
-        focus.show()
+        focus.fade()
+    }
+
+    func indicateFocus(at point: CGPoint, held: Bool = false, animated: Bool = true) {
+        hideFocus?.cancel()
+        let side = max(0, min(70, min(bounds.width, bounds.height) - 4))
+        focus.bounds.size = CGSize(width: side, height: side)
+        let inset = side / 2 + 2
+        focus.center = CGPoint(x: min(bounds.width - inset, max(inset, point.x)),
+                               y: min(bounds.height - inset, max(inset, point.y)))
+        focus.show(animated: animated)
+        guard !held else { return }
         let work = DispatchWorkItem { [weak self] in self?.focus.fade() }
         hideFocus = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: work)

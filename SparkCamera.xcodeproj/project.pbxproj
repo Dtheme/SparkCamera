@@ -11,9 +11,12 @@
 		1C96F0E2750FE500A155C58C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DE4E857ABF09F3E69F47152 /* Foundation.framework */; };
 		22D7A947AEC8213C2B2039E7 /* SCCaptureRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194B20E63B1D4C338FBA60D3 /* SCCaptureRequest.swift */; };
 		246128B27B1BDFC0A2517928 /* SCLuminanceHistogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = B589933DA8E8B78EC301A40B /* SCLuminanceHistogram.swift */; };
+		24FDE12E1AA4AB8FD9794065 /* InteractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99C1BECA1E1C92A3E9ED29B7 /* InteractionTests.swift */; };
 		2F752DCD0BBEF806D1C6167D /* SCImageRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F924B39CEEB747BDF73F5CC /* SCImageRenderer.swift */; };
 		32111E398B894D31BB8AFE0B /* SCCompositionGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8B1C2CF424048CBAC3D8B70 /* SCCompositionGuideView.swift */; };
 		40240AFD2935491493D604B7 /* SCCameraVC+Composition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A61CC952D464CBDA06D5B6B /* SCCameraVC+Composition.swift */; };
+		40F9716B24979F62ABDC407F /* ColorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED4282880EADCBE1C1B71624 /* ColorTests.swift */; };
+		550F094B3B11D51E202D6C12 /* SCShootingGuideVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 279456D3A2540277F372D4B8 /* SCShootingGuideVC.swift */; };
 		780D51042D27C0AC0014A9E1 /* SCSVGImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780D51032D27C0AC0014A9E1 /* SCSVGImageLoader.swift */; };
 		780DDC222D267B66000CA610 /* UIFont+Custom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DDC202D267B66000CA610 /* UIFont+Custom.swift */; };
 		780DDCD22D268365000CA610 /* SCError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780DDCAA2D268365000CA610 /* SCError.swift */; };
@@ -60,12 +63,16 @@
 		A1B2C3D40001E5F600000001 /* SCCompositionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */; };
 		A3F96EE0A35C47A4A1CC0784 /* SCCompositionType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */; };
 		A8B3E2911AAA4840B5224571 /* SparkCameraUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 069235187B9BCE1FCE593CCA /* SparkCameraUITests.swift */; };
+		AB446F86A9C6DD0F846892B2 /* SCFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E7917EC07F70690C7792881 /* SCFraming.swift */; };
 		B8BBB5026DC3B99B7285C219 /* SCPhotoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4C01AF33C782A561DE8B2A5 /* SCPhotoSource.swift */; };
 		BE80B62E4AA2D56DCEF93090 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DE4E857ABF09F3E69F47152 /* Foundation.framework */; };
+		BFD35006CFF416CE609FD3E9 /* SCReframeVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD927D8CA8A28D95127F6948 /* SCReframeVC.swift */; };
 		DB02327ED4C32FDEA0092089 /* SCEditHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E30C5CF1CB11304E0FD03D /* SCEditHistory.swift */; };
 		DE2C1294CA790719ED876875 /* SCStageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 599F0859BB7E797D04E841D9 /* SCStageView.swift */; };
 		EB3B324F6B6F338536497D62 /* Pods_SparkCameraTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 58566567DB4FAE7EC95FF9FB /* Pods_SparkCameraTests.framework */; };
 		EF358B93AFDB670D408BB2BD /* Pods_SparkCamera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7C103E5C423F592342A2FB6 /* Pods_SparkCamera.framework */; };
+		F1C1B285099739772C7B4C9D /* StorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFEE923AAA86DFDC1F719CEE /* StorageTests.swift */; };
+		FB442D365F00FD73F0FE605D /* CompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 571C965F80BC0D7A6A70EE49 /* CompositionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -91,9 +98,11 @@
 		11E30C5CF1CB11304E0FD03D /* SCEditHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCEditHistory.swift; sourceTree = "<group>"; };
 		1474AB7F7D6DBCBCBE0810CD /* SCPhotoLibrary.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCPhotoLibrary.swift; sourceTree = "<group>"; };
 		194B20E63B1D4C338FBA60D3 /* SCCaptureRequest.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCCaptureRequest.swift; sourceTree = "<group>"; };
+		279456D3A2540277F372D4B8 /* SCShootingGuideVC.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCShootingGuideVC.swift; sourceTree = "<group>"; };
 		30C475D27E2EEB3DCB5CBC1D /* SparkCameraUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SparkCameraUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3A61CC952D464CBDA06D5B6B /* SCCameraVC+Composition.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "SCCameraVC+Composition.swift"; sourceTree = "<group>"; };
 		3F924B39CEEB747BDF73F5CC /* SCImageRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCImageRenderer.swift; sourceTree = "<group>"; };
+		571C965F80BC0D7A6A70EE49 /* CompositionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CompositionTests.swift; sourceTree = "<group>"; };
 		58566567DB4FAE7EC95FF9FB /* Pods_SparkCameraTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_SparkCameraTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		599F0859BB7E797D04E841D9 /* SCStageView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCStageView.swift; sourceTree = "<group>"; };
 		5DE4E857ABF09F3E69F47152 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
@@ -144,14 +153,19 @@
 		78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SCPhotoPreviewVC.swift; sourceTree = "<group>"; };
 		86F0DBF81E7248B8BE71BE12 /* SCCompositionType.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionType.swift; sourceTree = "<group>"; };
 		8DEB818EFD478EA8CA72924F /* Pods-SparkCamera.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCamera.release.xcconfig"; path = "Target Support Files/Pods-SparkCamera/Pods-SparkCamera.release.xcconfig"; sourceTree = "<group>"; };
+		8E7917EC07F70690C7792881 /* SCFraming.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCFraming.swift; sourceTree = "<group>"; };
 		9537B2286744C70240F8F92B /* Pods-SparkCameraTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCameraTests.debug.xcconfig"; path = "Target Support Files/Pods-SparkCameraTests/Pods-SparkCameraTests.debug.xcconfig"; sourceTree = "<group>"; };
+		99C1BECA1E1C92A3E9ED29B7 /* InteractionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InteractionTests.swift; sourceTree = "<group>"; };
 		A1B2C3D40002E5F600000002 /* SCCompositionPickerView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionPickerView.swift; sourceTree = "<group>"; };
 		B48B64BDA89386724FA411D2 /* SparkCameraTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SparkCameraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B589933DA8E8B78EC301A40B /* SCLuminanceHistogram.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCLuminanceHistogram.swift; sourceTree = "<group>"; };
 		C4970C3120CBD0919DF34915 /* Pods-SparkCameraTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SparkCameraTests.release.xcconfig"; path = "Target Support Files/Pods-SparkCameraTests/Pods-SparkCameraTests.release.xcconfig"; sourceTree = "<group>"; };
 		D8B1C2CF424048CBAC3D8B70 /* SCCompositionGuideView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SCCompositionGuideView.swift; sourceTree = "<group>"; };
+		DD927D8CA8A28D95127F6948 /* SCReframeVC.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCReframeVC.swift; sourceTree = "<group>"; };
+		DFEE923AAA86DFDC1F719CEE /* StorageTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StorageTests.swift; sourceTree = "<group>"; };
 		E4C01AF33C782A561DE8B2A5 /* SCPhotoSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SCPhotoSource.swift; sourceTree = "<group>"; };
 		E7C103E5C423F592342A2FB6 /* Pods_SparkCamera.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_SparkCamera.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		ED4282880EADCBE1C1B71624 /* ColorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ColorTests.swift; sourceTree = "<group>"; };
 		F4E1231CCCB2B748C5F2DB88 /* SparkCameraTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SparkCameraTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -199,6 +213,10 @@
 			isa = PBXGroup;
 			children = (
 				F4E1231CCCB2B748C5F2DB88 /* SparkCameraTests.swift */,
+				ED4282880EADCBE1C1B71624 /* ColorTests.swift */,
+				571C965F80BC0D7A6A70EE49 /* CompositionTests.swift */,
+				DFEE923AAA86DFDC1F719CEE /* StorageTests.swift */,
+				99C1BECA1E1C92A3E9ED29B7 /* InteractionTests.swift */,
 			);
 			name = SparkCameraTests;
 			path = SparkCameraTests;
@@ -257,6 +275,7 @@
 				7822E14C2D40DC2C006186D1 /* SCCameraVC+SessionDelegate.swift */,
 				7822E14D2D40DC2C006186D1 /* SCCameraVC+ToolBarDelegate.swift */,
 				7822E14F2D40DC2C006186D1 /* SCLensSelectorView.swift */,
+				279456D3A2540277F372D4B8 /* SCShootingGuideVC.swift */,
 			);
 			path = Camera;
 			sourceTree = "<group>";
@@ -350,6 +369,7 @@
 				1474AB7F7D6DBCBCBE0810CD /* SCPhotoLibrary.swift */,
 				11E30C5CF1CB11304E0FD03D /* SCEditHistory.swift */,
 				3F924B39CEEB747BDF73F5CC /* SCImageRenderer.swift */,
+				8E7917EC07F70690C7792881 /* SCFraming.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -412,6 +432,7 @@
 			isa = PBXGroup;
 			children = (
 				78DD95AB2E5D65BC005C7166 /* SCPhotoPreviewVC.swift */,
+				DD927D8CA8A28D95127F6948 /* SCReframeVC.swift */,
 			);
 			path = VC;
 			sourceTree = "<group>";
@@ -691,6 +712,9 @@
 				2F752DCD0BBEF806D1C6167D /* SCImageRenderer.swift in Sources */,
 				DE2C1294CA790719ED876875 /* SCStageView.swift in Sources */,
 				246128B27B1BDFC0A2517928 /* SCLuminanceHistogram.swift in Sources */,
+				550F094B3B11D51E202D6C12 /* SCShootingGuideVC.swift in Sources */,
+				BFD35006CFF416CE609FD3E9 /* SCReframeVC.swift in Sources */,
+				AB446F86A9C6DD0F846892B2 /* SCFraming.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -699,6 +723,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				06DD0A2DB81EC217F313E5E0 /* SparkCameraTests.swift in Sources */,
+				40F9716B24979F62ABDC407F /* ColorTests.swift in Sources */,
+				FB442D365F00FD73F0FE605D /* CompositionTests.swift in Sources */,
+				F1C1B285099739772C7B4C9D /* StorageTests.swift in Sources */,
+				24FDE12E1AA4AB8FD9794065 /* InteractionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -931,8 +959,8 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SparkCamera/Info.plist;
-				INFOPLIST_KEY_NSCameraUsageDescription = "需要访问相机以进行拍照";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "需要访问相册以保存照片";
+				INFOPLIST_KEY_NSCameraUsageDescription = "用于实时取景、对焦和拍摄照片。关闭后仍可导入照片进行编辑。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拍摄的原片和编辑后的照片添加到系统相册。";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -966,8 +994,8 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SparkCamera/Info.plist;
-				INFOPLIST_KEY_NSCameraUsageDescription = "需要访问相机以进行拍照";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "需要访问相册以保存照片";
+				INFOPLIST_KEY_NSCameraUsageDescription = "用于实时取景、对焦和拍摄照片。关闭后仍可导入照片进行编辑。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拍摄的原片和编辑后的照片添加到系统相册。";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

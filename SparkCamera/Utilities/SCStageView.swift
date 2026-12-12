@@ -106,7 +106,9 @@ extension UIButton {
         button.accessibilityIdentifier = title
         return button
     }
+}
 
+extension UIControl {
     func onPress(_ handler: @escaping () -> Void) {
         addAction(UIAction { _ in handler() }, for: .touchUpInside)
     }
